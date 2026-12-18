@@ -51,6 +51,9 @@
           <small class="text-white-50">본인 전화번호 인증 · 현재 진행중 프로젝트 기준 (가정 FID당 설정 수량)</small>
         </div>
       </div>
+      <a href="./index.html" class="btn btn-outline-light btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>전체 명단으로 돌아가기
+      </a>
     </div>
   </header>
 
@@ -126,6 +129,7 @@
     </section>
   </main>
 
+  <script src="./api.js"></script>
   <script>
     let verifiedPhone = '';
     let currentRoster = [];
@@ -133,7 +137,7 @@
     let currentHouseholdSummary = null;
     let busyFids = new Set();
 
-    function handlePhoneSubmit(e) {
+    async function handlePhoneSubmit(e) {
       e.preventDefault();
       const phoneVal = String(document.getElementById('leaderPhoneInput').value || '').trim();
       if (!phoneVal) {
@@ -141,58 +145,65 @@
         return;
       }
 
+      if (!window.ParishApi || typeof window.ParishApi.getScopedRosterForLeader !== 'function') {
+        showAlert('api.js(ParishApi)를 불러오지 못했습니다. API_BASE_URL 설정을 확인해 주세요.', 'danger');
+        return;
+      }
+
       setBusy(true);
       hideAlert();
       document.getElementById('statusToastInline').classList.add('d-none');
 
-      if (typeof google !== 'undefined' && google.script && google.script.run) {
-        google.script.run
-          .withSuccessHandler((res) => {
-            setBusy(false);
-            if (res && res.success) {
-              verifiedPhone = phoneVal;
-              currentRoster = Array.isArray(res.members) ? res.members : [];
-              currentActiveProject = res.activeProject || null;
-              currentHouseholdSummary = res.householdSummary || {
-                totalHouseholds: 0,
-                receivedHouseholds: 0,
-                perHouseholdQty: 1,
-                receivedTotalQty: 0
-              };
+      try {
+        const res = await window.ParishApi.getScopedRosterForLeader({ phone: phoneVal });
+        setBusy(false);
 
-              const info = res.leaderInfo || {};
-              const perHh = currentHouseholdSummary.perHouseholdQty ?? 1;
-              document.getElementById('roleBadge').textContent = info.직책 || '직분자';
-              document.getElementById('leaderSummaryTitle').textContent = info.이름 || '';
-              document.getElementById('scopeSummaryText').textContent =
-                info.소속범위 ? `조회 범위: ${info.소속범위}` : '';
+        if (res && res.success) {
+          verifiedPhone = phoneVal;
+          currentRoster = Array.isArray(res.members) ? res.members : [];
+          currentActiveProject = res.activeProject || null;
+          currentHouseholdSummary = res.householdSummary || {
+            totalHouseholds: 0,
+            receivedHouseholds: 0,
+            perHouseholdQty: 1,
+            receivedTotalQty: 0
+          };
 
-              document.getElementById('activeProjectBanner').textContent = currentActiveProject
-                ? `진행중 프로젝트: ${currentActiveProject.projectName} (${currentActiveProject.status || '진행중'}) · 가정(FID)당 ${perHh}개`
-                : '현재 진행중으로 표시된 프로젝트가 없습니다.';
+          const info = res.leaderInfo || {};
+          const perHh = currentHouseholdSummary.perHouseholdQty ?? 1;
+          document.getElementById('roleBadge').textContent = info.직책 || '직분자';
+          document.getElementById('leaderSummaryTitle').textContent = info.이름 || '';
+          document.getElementById('scopeSummaryText').textContent =
+            info.소속범위 ? `조회 범위: ${info.소속범위}` : '';
 
-              renderHouseholdSummaryBadge();
-              document.getElementById('localFilterInput').value = '';
-              document.getElementById('rosterSection').classList.remove('d-none');
-              renderScopedRows();
-            } else {
-              verifiedPhone = '';
-              currentRoster = [];
-              document.getElementById('rosterSection').classList.add('d-none');
-              showAlert((res && res.message) || '조회 결과가 없습니다.', 'warning');
-            }
-          })
-          .withFailureHandler((err) => {
-            setBusy(false);
-            showAlert('조회 중 오류가 발생했습니다: ' + (err.message || err), 'danger');
-          })
-          .getScopedRosterForLeader({ phone: phoneVal });
+          document.getElementById('activeProjectBanner').textContent = currentActiveProject
+            ? `진행중 프로젝트: ${currentActiveProject.projectName} (${currentActiveProject.status || '진행중'}) · 가정(FID)당 ${perHh}개`
+            : '현재 진행중으로 표시된 프로젝트가 없습니다.';
+
+          renderHouseholdSummaryBadge();
+          document.getElementById('localFilterInput').value = '';
+          document.getElementById('rosterSection').classList.remove('d-none');
+          renderScopedRows();
+        } else {
+          verifiedPhone = '';
+          currentRoster = [];
+          document.getElementById('rosterSection').classList.add('d-none');
+          showAlert((res && res.message) || '조회 결과가 없습니다.', 'warning');
+        }
+      } catch (err) {
+        setBusy(false);
+        showAlert('조회 중 오류가 발생했습니다: ' + (err.message || err), 'danger');
       }
     }
 
-    function toggleHouseholdGift(fid, pid, currentStatus) {
+    async function toggleHouseholdGift(fid, pid, currentStatus) {
       if (!verifiedPhone) {
         showAlert('먼저 본인 전화번호로 조회해 주세요.', 'warning');
+        return;
+      }
+
+      if (!window.ParishApi || typeof window.ParishApi.toggleHouseholdGiftForLeader !== 'function') {
+        showInlineStatus('api.js(ParishApi)를 불러오지 못했습니다.', 'danger');
         return;
       }
 
@@ -226,48 +237,46 @@
       }
       renderScopedRows();
 
-      if (typeof google !== 'undefined' && google.script && google.script.run) {
-        google.script.run
-          .withSuccessHandler((res) => {
-            busyFids.delete(key);
-            if (res && res.success) {
-              const finalStatus = res.status || nextStatus;
-              currentRoster.forEach((m) => {
-                const sameHousehold = res.fid
-                  ? String(m.FID || '') === String(res.fid)
-                  : (fid ? String(m.FID || '') === String(fid) : String(m.PID || '') === String(pid));
-                if (sameHousehold) {
-                  m['달력수령'] = finalStatus;
-                }
-              });
-              if (res.householdSummary) {
-                currentHouseholdSummary = res.householdSummary;
-                renderHouseholdSummaryBadge();
-              }
-              renderScopedRows();
-              showInlineStatus(res.message || `${res.fid || ''} 가정 수령여부가 '${finalStatus}'로 변경되었습니다.`, 'success');
-            } else {
-              currentRoster = prevRoster;
-              currentHouseholdSummary = prevSummary;
-              renderHouseholdSummaryBadge();
-              renderScopedRows();
-              showInlineStatus((res && res.message) || '변경에 실패했습니다.', 'danger');
+      try {
+        const res = await window.ParishApi.toggleHouseholdGiftForLeader({
+          phone: verifiedPhone,
+          fid: fid,
+          pid: pid,
+          nextStatus: nextStatus === '수령완료' ? '완료' : '미수령'
+        });
+
+        busyFids.delete(key);
+
+        if (res && res.success) {
+          const finalStatus = res.status || nextStatus;
+          currentRoster.forEach((m) => {
+            const sameHousehold = res.fid
+              ? String(m.FID || '') === String(res.fid)
+              : (fid ? String(m.FID || '') === String(fid) : String(m.PID || '') === String(pid));
+            if (sameHousehold) {
+              m['달력수령'] = finalStatus;
             }
-          })
-          .withFailureHandler((err) => {
-            busyFids.delete(key);
-            currentRoster = prevRoster;
-            currentHouseholdSummary = prevSummary;
-            renderHouseholdSummaryBadge();
-            renderScopedRows();
-            showInlineStatus('저장 오류: ' + (err.message || err), 'danger');
-          })
-          .toggleHouseholdGiftForLeader({
-            phone: verifiedPhone,
-            fid: fid,
-            pid: pid,
-            nextStatus: nextStatus === '수령완료' ? '완료' : '미수령'
           });
+          if (res.householdSummary) {
+            currentHouseholdSummary = res.householdSummary;
+            renderHouseholdSummaryBadge();
+          }
+          renderScopedRows();
+          showInlineStatus(res.message || `${res.fid || ''} 가정 수령여부가 '${finalStatus}'로 변경되었습니다.`, 'success');
+        } else {
+          currentRoster = prevRoster;
+          currentHouseholdSummary = prevSummary;
+          renderHouseholdSummaryBadge();
+          renderScopedRows();
+          showInlineStatus((res && res.message) || '변경에 실패했습니다.', 'danger');
+        }
+      } catch (err) {
+        busyFids.delete(key);
+        currentRoster = prevRoster;
+        currentHouseholdSummary = prevSummary;
+        renderHouseholdSummaryBadge();
+        renderScopedRows();
+        showInlineStatus('저장 오류: ' + (err.message || err), 'danger');
       }
     }
 
