@@ -1,5 +1,5 @@
 // 배포한 Google Apps Script 웹 앱 URL(/exec)로 교체하세요.
-const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbzk12guMFcC_-DYZnlK3dHSV6jj5nTM2lEb6AsosOmy1cHg9BbORldxWiU7vDnOCITh/exec';
+const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbxIzQ7jnnuTlVEstMoJfAjz9CUhV-WF1QB37RlxFvCGLusuqvRf75tgnSm0c-3Ez-Md/exec';
 
 function jsonpRequest(params) {
   return new Promise((resolve, reject) => {
