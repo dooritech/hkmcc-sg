@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>관리자 로그인 및 구역장·반장 관리</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background-color: #f4f6f9;
+      color: #1e293b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, #163a5f 0%, #245b8c 100%);
+      color: #fff;
+    }
+
+    .panel {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    .search-list {
+      max-height: 230px;
+      overflow-y: auto;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #fff;
+    }
+
+    .search-row {
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+    }
+
+    .search-row:last-child {
+      border-bottom: none;
+    }
+
+    .search-row:hover {
+      background-color: #e8eff6;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar py-3 mb-4 shadow-sm">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-shield-lock-fill fs-4"></i>
+        <div>
+          <h1 class="h5 mb-0 fw-bold">관리자 포털 · 구역장/반장 임명 관리</h1>
+          <small class="text-white-50">인증 후 직분 리스트 조회, 검색 임명 및 전체 명단 진입</small>
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="./index.html" class="btn btn-outline-light btn-sm">
+          <i class="bi bi-house me-1"></i>시작화면
+        </a>
+        <a id="goMainRosterBtn" href="./admin-roster.html" class="btn btn-warning btn-sm fw-semibold d-none">
+          <i class="bi bi-table me-1"></i>관리자용 메인화면
+        </a>
+        <button id="logoutBtn" type="button" class="btn btn-outline-light btn-sm d-none" onclick="logoutAdmin()">
+          로그아웃
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container pb-5" style="max-width: 980px;">
+    <div id="alertBox" class="alert d-none mb-3" role="alert"></div>
+
+    <!-- 로그인 화면 -->
+    <section id="loginPanel" class="panel p-4 mx-auto" style="max-width: 440px;">
+      <h2 class="h5 fw-bold mb-1">관리자 로그인</h2>
+      <p class="text-muted small mb-4">계속하려면 <code>admin</code> 계정과 비밀번호를 입력하세요.</p>
+
+      <form onsubmit="handleAdminLogin(event)">
+        <div class="mb-3">
+          <label for="adminIdInput" class="form-label small fw-semibold">admin</label>
+          <input type="text" id="adminIdInput" class="form-control" required autocomplete="username" />
+        </div>
+        <div class="mb-3">
+          <label for="adminPasswordInput" class="form-label small fw-semibold">password</label>
+          <input type="password" id="adminPasswordInput" class="form-control" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn btn-dark w-100 fw-semibold">로그인</button>
+      </form>
+    </section>
+
+    <!-- 로그인 후 구역장·반장 리스트 -->
+    <section id="dashboardPanel" class="d-none">
+      <div class="panel p-3 p-md-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h2 class="h6 fw-bold mb-0">현재 구역장 및 반장 리스트</h2>
+            <small class="text-muted">각 행의 <strong>수정</strong> 버튼으로 직책·구역·반을 변경하거나 해제할 수 있습니다.</small>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-primary btn-sm fw-semibold" onclick="openAssignModal(null)">
+              <i class="bi bi-search me-1"></i>검색으로 새 임명
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="loadAdminData(true)">
+              <i class="bi bi-arrow-clockwise me-1"></i>새로고침
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>PID</th>
+                <th>이름</th>
+                <th>세례명</th>
+                <th>직책</th>
+                <th>구역</th>
+                <th>반</th>
+                <th>전화번호</th>
+                <th style="width: 110px;">관리</th>
+              </tr>
+            </thead>
+            <tbody id="leaderTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 구역장/반장 수정 및 검색 임명 모달 -->
+  <div class="modal fade" id="assignModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-dark text-white">
+          <h5 class="modal-title fw-bold" id="assignModalTitle">구역장·반장 수정 / 임명</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <form onsubmit="submitAssignment(event)">
+          <div class="modal-body">
+            <div id="memberSearchBlock" class="mb-3">
+              <label for="memberSearchInput" class="form-label small fw-semibold">신자 검색 (이름, 세례명, PID, 구역)</label>
+              <input type="text" id="memberSearchInput" class="form-control form-control-sm"
+                     placeholder="임명할 신자를 검색한 뒤 클릭하세요..." oninput="renderMemberSearchList()" />
+              <div id="memberSearchList" class="search-list mt-2"></div>
+            </div>
+
+            <div class="p-3 rounded bg-light border mb-3 small">
+              <div>선택된 신자: <strong id="selectedMemberLabel">없음</strong></div>
+              <input type="hidden" id="targetPid" />
+            </div>
+
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <label for="assignRoleSelect" class="form-label small fw-semibold">직책</label>
+                <select id="assignRoleSelect" class="form-select form-select-sm" onchange="onRoleChange()">
+                  <option value="구역장">구역장</option>
+                  <option value="반장">반장</option>
+                  <option value="">직책 해제 (일반 신자)</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-4">
+                <label for="assignDistrictInput" class="form-label small fw-semibold">구역</label>
+                <input type="text" id="assignDistrictInput" class="form-control form-control-sm" required />
+              </div>
+              <div class="col-6 col-md-4">
+                <label for="assignSubdistrictInput" class="form-label small fw-semibold">반</label>
+                <input type="text" id="assignSubdistrictInput" class="form-control form-control-sm" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">취소</button>
+            <button type="submit" id="saveAssignBtn" class="btn btn-primary btn-sm px-4 fw-semibold">저장</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="./api.js"></script>
+  <script>
+    const SESSION_KEY = 'parish_admin_auth';
+    let allMembers = [];
+    let leaders = [];
+    let assignModal = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      assignModal = new bootstrap.Modal(document.getElementById('assignModal'));
+      const saved = getSavedAuth();
+      if (saved && saved.user === 'admin' && saved.pass === 'hkmccsg') {
+        enterDashboard(false);
+      }
+    });
+
+    function getSavedAuth() {
+      try {
+        return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const user = String(document.getElementById('adminIdInput').value || '').trim();
+      const pass = String(document.getElementById('adminPasswordInput').value || '').trim();
+
+      if (user !== 'admin' || pass !== 'hkmccsg') {
+        showAlert('아이디(admin) 또는 비밀번호가 올바르지 않습니다.', 'danger');
+        return;
+      }
+
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ user, pass }));
+      hideAlert();
+      enterDashboard(true);
+    }
+
+    function logoutAdmin() {
+      sessionStorage.removeItem(SESSION_KEY);
+      document.getElementById('dashboardPanel').classList.add('d-none');
+      document.getElementById('goMainRosterBtn').classList.add('d-none');
+      document.getElementById('logoutBtn').classList.add('d-none');
+      document.getElementById('loginPanel').classList.remove('d-none');
+      document.getElementById('adminPasswordInput').value = '';
+    }
+
+    function enterDashboard(notify) {
+      document.getElementById('loginPanel').classList.add('d-none');
+      document.getElementById('dashboardPanel').classList.remove('d-none');
+      document.getElementById('goMainRosterBtn').classList.remove('d-none');
+      document.getElementById('logoutBtn').classList.remove('d-none');
+      loadAdminData(notify);
+    }
+
+    async function loadAdminData(notify) {
+      try {
+        const [members, assignRes] = await Promise.all([
+          window.ParishApi.getMembers(),
+          window.ParishApi.getLeaderAssignments()
+        ]);
+        allMembers = Array.isArray(members) ? members : [];
+        leaders = (assignRes && Array.isArray(assignRes.leaders)) ? assignRes.leaders : [];
+        renderLeaderTable();
+        if (notify) showAlert('구역장·반장 리스트를 불러왔습니다.', 'success');
+      } catch (err) {
+        showAlert('데이터 조회 실패: ' + (err.message || err), 'danger');
+      }
+    }
+
+    function renderLeaderTable() {
+      const tbody = document.getElementById('leaderTableBody');
+      if (!leaders.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">등록된 구역장·반장이 없습니다.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = leaders.map((item) => `
+        <tr>
+          <td class="text-muted">${escapeHtml(item.PID)}</td>
+          <td class="fw-bold">${escapeHtml(item['이름'])}</td>
+          <td>${escapeHtml(item['세례명'] || '-')}</td>
+          <td><span class="badge ${item['직책'] === '구역장' ? 'bg-primary' : 'bg-info text-dark'}">${escapeHtml(item['직책'])}</span></td>
+          <td>${escapeHtml(item['구역'] || '-')}</td>
+          <td>${escapeHtml(item['반'] || '-')}</td>
+          <td>${escapeHtml(item.phone || '-')}</td>
+          <td>
+            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="openAssignModal('${escapeJs(item.PID)}')">
+              수정
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openAssignModal(pid) {
+      const isEdit = Boolean(pid);
+      document.getElementById('assignModalTitle').textContent = isEdit ? '구역장·반장 수정' : '검색으로 구역장·반장 임명';
+      document.getElementById('memberSearchBlock').classList.toggle('d-none', isEdit);
+      document.getElementById('memberSearchInput').value = '';
+
+      if (isEdit) {
+        const target = leaders.find((x) => String(x.PID) === String(pid)) ||
+          allMembers.find((x) => String(x.PID) === String(pid));
+        setSelectedMember(target);
+        document.getElementById('assignRoleSelect').value = (target && target['직책']) || '구역장';
+        document.getElementById('assignDistrictInput').value = (target && target['구역']) || '';
+        document.getElementById('assignSubdistrictInput').value = (target && target['반']) || '';
+      } else {
+        setSelectedMember(null);
+        document.getElementById('assignRoleSelect').value = '구역장';
+        document.getElementById('assignDistrictInput').value = '';
+        document.getElementById('assignSubdistrictInput').value = '';
+        renderMemberSearchList();
+      }
+
+      onRoleChange();
+      assignModal.show();
+    }
+
+    function setSelectedMember(member) {
+      if (!member) {
+        document.getElementById('targetPid').value = '';
+        document.getElementById('selectedMemberLabel').textContent = '없음';
+        return;
+      }
+      document.getElementById('targetPid').value = String(member.PID || '');
+      document.getElementById('selectedMemberLabel').textContent =
+        `${member['이름'] || ''} (${member['세례명'] || '-'}) · PID ${member.PID}`;
+      if (!document.getElementById('assignDistrictInput').value) {
+        document.getElementById('assignDistrictInput').value = member['구역'] || '';
+      }
+      if (!document.getElementById('assignSubdistrictInput').value) {
+        document.getElementById('assignSubdistrictInput').value = member['반'] || '';
+      }
+    }
+
+    function renderMemberSearchList() {
+      const q = String(document.getElementById('memberSearchInput').value || '').trim().toLowerCase();
+      const box = document.getElementById('memberSearchList');
+      const matches = allMembers
+        .filter((m) => !String(m['참고'] || '').includes('[말소/전출 처리]'))
+        .filter((m) => {
+          if (!q) return true;
+          return (
+            String(m.PID || '').toLowerCase().includes(q) ||
+            String(m['이름'] || '').toLowerCase().includes(q) ||
+            String(m['세례명'] || '').toLowerCase().includes(q) ||
+            String(m['구역'] || '').toLowerCase().includes(q) ||
+            String(m['반'] || '').toLowerCase().includes(q)
+          );
+        })
+        .slice(0, 25);
+
+      if (!matches.length) {
+        box.innerHTML = '<div class="search-row text-muted small">검색 결과가 없습니다.</div>';
+        return;
+      }
+
+      box.innerHTML = matches.map((m) => `
+        <div class="search-row d-flex justify-content-between align-items-center" onclick='pickSearchMember(${JSON.stringify(m.PID)})'>
+          <div>
+            <strong>${escapeHtml(m['이름'] || '')}</strong>
+            <span class="text-muted small">(${escapeHtml(m['세례명'] || '-')}) · PID ${escapeHtml(m.PID)}</span>
+            <div class="small text-muted">${escapeHtml(m['구역'] || '-')}구역 ${escapeHtml(m['반'] || '-')}반</div>
+          </div>
+          <span class="btn btn-outline-dark btn-sm py-0 px-2">선택</span>
+        </div>
+      `).join('');
+    }
+
+    function pickSearchMember(pid) {
+      const m = allMembers.find((item) => String(item.PID) === String(pid));
+      if (m) setSelectedMember(m);
+    }
+
+    function onRoleChange() {
+      const role = document.getElementById('assignRoleSelect').value;
+      const subInput = document.getElementById('assignSubdistrictInput');
+      if (role === '구역장') {
+        subInput.value = '';
+        subInput.disabled = true;
+      } else {
+        subInput.disabled = false;
+      }
+    }
+
+    async function submitAssignment(e) {
+      e.preventDefault();
+      const auth = getSavedAuth();
+      const pid = String(document.getElementById('targetPid').value || '').trim();
+      if (!pid) {
+        showAlert('먼저 임명하거나 수정할 신자를 선택해 주세요.', 'warning');
+        return;
+      }
+
+      const payload = {
+        adminUser: auth ? auth.user : '',
+        adminPassword: auth ? auth.pass : '',
+        PID: pid,
+        직책: document.getElementById('assignRoleSelect').value,
+        구역: document.getElementById('assignDistrictInput').value.trim(),
+        반: document.getElementById('assignSubdistrictInput').value.trim()
+      };
+
+      const btn = document.getElementById('saveAssignBtn');
+      btn.disabled = true;
+      try {
+        const res = await window.ParishApi.saveLeaderAssignments(payload);
+        btn.disabled = false;
+        if (res && res.success) {
+          assignModal.hide();
+          showAlert(res.message || '저장되었습니다.', 'success');
+          await loadAdminData(false);
+        } else {
+          showAlert((res && res.message) || '저장에 실패했습니다.', 'danger');
+        }
+      } catch (err) {
+        btn.disabled = false;
+        showAlert('저장 오류: ' + (err.message || err), 'danger');
+      }
+    }
+
+    function showAlert(msg, type) {
+      const el = document.getElementById('alertBox');
+      el.className = `alert alert-${type} mb-3`;
+      el.textContent = msg;
+      el.classList.remove('d-none');
+    }
+
+    function hideAlert() {
+      const el = document.getElementById('alertBox');
+      el.classList.add('d-none');
+      el.textContent = '';
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeJs(s) {
+      return String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+  </script>
+</body>
+</html>
