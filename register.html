@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>신규 신자 등록 · 본당 신자관리</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background-color: #f4f6f9;
+      color: #1e293b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    }
+
+    .reg-header {
+      background: linear-gradient(135deg, #163a5f 0%, #245b8c 100%);
+      color: #fff;
+    }
+
+    .reg-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    .section-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #1f4e78;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .fid-results {
+      max-height: 180px;
+      overflow-y: auto;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #fff;
+    }
+
+    .fid-result-item {
+      padding: 0.55rem 0.75rem;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.85rem;
+    }
+
+    .fid-result-item:last-child {
+      border-bottom: none;
+    }
+
+    .fid-result-item:hover {
+      background-color: #e8eff6;
+    }
+
+    .badge-fid {
+      background-color: #e8eff6;
+      color: #1f4e78;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <header class="reg-header py-3 mb-4 shadow-sm">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-person-plus-fill fs-4"></i>
+        <div>
+          <h1 class="h5 mb-0 fw-bold">신규 신자 등록</h1>
+          <small class="text-white-50">구글 시트(신자 목록v1) 실시간 연동 · 중복 자동 확인</small>
+        </div>
+      </div>
+      <a href="javascript:void(0)" onclick="goBackToMain()" class="btn btn-outline-light btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>전체 명단으로 돌아가기
+      </a>
+    </div>
+  </header>
+
+  <main class="container pb-5" style="max-width: 820px;">
+    <div class="reg-card p-3 p-md-4">
+      <div id="statusAlert" class="alert d-none mb-4" role="alert"></div>
+
+      <form id="registerForm" onsubmit="handleRegisterSubmit(event)">
+        <div class="p-3 mb-4 rounded-3 bg-light border">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+            <label class="form-label fw-bold mb-0">
+              <i class="bi bi-house-door-fill text-primary me-1"></i>세대(FID) 연결 / 합가 검색
+            </label>
+            <span class="badge bg-secondary-subtle text-dark" id="fidModeBadge">새 세대 자동 생성 (FID-XXXX)</span>
+          </div>
+
+          <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-7">
+              <input
+                type="text"
+                id="fidSearchInput"
+                class="form-control form-control-sm"
+                placeholder="기존 세대원 이름, 세례명, FID 또는 주소로 검색..."
+                oninput="renderFidCandidates()"
+              />
+            </div>
+            <div class="col-12 col-md-5">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text">FID</span>
+                <input
+                  type="text"
+                  id="FID"
+                  name="FID"
+                  class="form-control"
+                  placeholder="비워두면 자동 채번"
+                  oninput="syncFidBadge()"
+                />
+                <button type="button" class="btn btn-outline-secondary" onclick="resetFid()">새 세대</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="fidResults" class="fid-results mt-2 d-none"></div>
+          <div class="form-text mt-1">
+            기존 세대원을 선택하면 해당 세대의 <code>FID</code>가 입력되며, 비워두면 다음 <code>FID-XXXX</code> 번호로 자동 생성됩니다.
+          </div>
+        </div>
+
+        <div class="section-title">기본 인적 사항</div>
+        <div class="row g-3 mb-4">
+          <div class="col-12 col-md-6">
+            <label for="이름" class="form-label small fw-semibold">이름 <span class="text-danger">*</span></label>
+            <input type="text" id="이름" name="이름" class="form-control" required placeholder="예: 홍길동" />
+          </div>
+          <div class="col-12 col-md-6">
+            <label for="세례명" class="form-label small fw-semibold">세례명</label>
+            <input type="text" id="세례명" name="세례명" class="form-control" placeholder="예: 요한" />
+          </div>
+          <div class="col-12 col-md-6">
+            <label for="phone" class="form-label small fw-semibold">phone</label>
+            <input type="text" id="phone" name="phone" class="form-control" placeholder="예: 408-555-0123" />
+          </div>
+          <div class="col-12 col-md-6">
+            <label for="email" class="form-label small fw-semibold">email</label>
+            <input type="email" id="email" name="email" class="form-control" placeholder="예: member@example.com" />
+          </div>
+        </div>
+
+        <div class="section-title">주소 정보</div>
+        <div class="row g-3 mb-4">
+          <div class="col-12 col-md-6">
+            <label for="address" class="form-label small fw-semibold">address</label>
+            <input type="text" id="address" name="address" class="form-control" placeholder="도로명 및 상세주소" />
+          </div>
+          <div class="col-6 col-md-4">
+            <label for="city" class="form-label small fw-semibold">city</label>
+            <input type="text" id="city" name="city" class="form-control" placeholder="예: San Jose" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label for="zipcode" class="form-label small fw-semibold">zipcode</label>
+            <input type="text" id="zipcode" name="zipcode" class="form-control" placeholder="95112" />
+          </div>
+        </div>
+
+        <div class="section-title">본당 소속 및 기타</div>
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-4">
+            <label for="구역" class="form-label small fw-semibold">구역</label>
+            <input type="text" id="구역" name="구역" list="districtList" class="form-control"
+                   oninput="syncRegSubdistrict(true)" onchange="syncRegSubdistrict(true)" />
+          </div>
+          <div class="col-6 col-md-4">
+            <label for="반" class="form-label small fw-semibold">반</label>
+            <input type="text" id="반" name="반" list="subdistrictList" class="form-control"
+                   onfocus="syncRegSubdistrict(false)" disabled />
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="단체명" class="form-label small fw-semibold">단체명</label>
+            <input type="text" id="단체명" name="단체명" list="groupList" class="form-control" />
+          </div>
+          <div class="col-6 col-md-4">
+            <label for="구역참가" class="form-label small fw-semibold">구역참가</label>
+            <select id="구역참가" name="구역참가" class="form-select">
+              <option value="">미선택</option>
+              <option value="참가">참가</option>
+              <option value="미참가">미참가</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-8">
+            <label for="참고" class="form-label small fw-semibold">참고</label>
+            <input type="text" id="참고" name="참고" class="form-control" placeholder="전입일, 특이사항 등" />
+          </div>
+        </div>
+
+        <datalist id="districtList"></datalist>
+        <datalist id="subdistrictList"></datalist>
+        <datalist id="groupList"></datalist>
+
+        <div class="d-flex flex-wrap justify-content-end gap-2 pt-2 border-top">
+          <button type="button" class="btn btn-outline-secondary px-3" onclick="resetFormAll()">초기화</button>
+          <button type="submit" id="submitBtn" class="btn btn-primary px-4 fw-semibold">
+            <span id="submitSpinner" class="spinner-border spinner-border-sm d-none me-1"></span>
+            신자 등록 저장
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    let existingMembers = [];
+    let regDistrictSubMap = {};
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadReferenceMembers();
+    });
+
+    function loadReferenceMembers() {
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler((list) => {
+            existingMembers = Array.isArray(list) ? list : [];
+            populateReferenceLists(existingMembers);
+          })
+          .withFailureHandler((err) => {
+            showAlert('참고용 명단 불러오기 실패: ' + (err.message || err), 'warning');
+          })
+          .getMembers();
+      }
+    }
+
+    function populateReferenceLists(members) {
+      const districts = new Set();
+      const groups = new Set();
+      regDistrictSubMap = {};
+
+      members.forEach((m) => {
+        const dist = String(m['구역'] || '').trim();
+        const sub = String(m['반'] || '').trim();
+        if (dist) {
+          districts.add(dist);
+          if (!regDistrictSubMap[dist]) regDistrictSubMap[dist] = new Set();
+          if (sub) regDistrictSubMap[dist].add(sub);
+        }
+        if (m['단체명']) {
+          String(m['단체명'])
+            .split(',')
+            .map((g) => g.trim())
+            .filter(Boolean)
+            .forEach((g) => groups.add(g));
+        }
+      });
+
+      setDatalist('districtList', Array.from(districts).sort());
+      setDatalist('groupList', Array.from(groups).sort());
+      syncRegSubdistrict(true);
+    }
+
+    function syncRegSubdistrict(resetIfNotMatched = true) {
+      const distVal = String(document.getElementById('구역').value || '').trim();
+      const subInput = document.getElementById('반');
+      if (!distVal) {
+        subInput.value = '';
+        subInput.disabled = true;
+        setDatalist('subdistrictList', []);
+        return;
+      }
+      const subList = regDistrictSubMap[distVal] ? Array.from(regDistrictSubMap[distVal]).sort() : [];
+      subInput.disabled = false;
+      setDatalist('subdistrictList', subList);
+      if (resetIfNotMatched && subInput.value.trim() && !subList.includes(subInput.value.trim())) {
+        subInput.value = '';
+      }
+    }
+
+    function setDatalist(id, values) {
+      const el = document.getElementById(id);
+      el.innerHTML = values.map((v) => `<option value="${escapeHtml(v)}"></option>`).join('');
+    }
+
+    function syncFidBadge() {
+      const fidVal = document.getElementById('FID').value.trim();
+      const badge = document.getElementById('fidModeBadge');
+      if (fidVal) {
+        badge.textContent = `선택된 FID: ${fidVal}`;
+        badge.className = 'badge bg-primary text-white';
+      } else {
+        badge.textContent = '새 세대 자동 생성 (FID-XXXX)';
+        badge.className = 'badge bg-secondary-subtle text-dark';
+      }
+    }
+
+    function resetFid() {
+      document.getElementById('FID').value = '';
+      document.getElementById('fidSearchInput').value = '';
+      document.getElementById('fidResults').classList.add('d-none');
+      syncFidBadge();
+    }
+
+    function renderFidCandidates() {
+      const q = String(document.getElementById('fidSearchInput').value || '').trim().toLowerCase();
+      const box = document.getElementById('fidResults');
+      if (!q) {
+        box.classList.add('d-none');
+        box.innerHTML = '';
+        return;
+      }
+
+      const matches = existingMembers
+        .filter((m) =>
+          String(m.FID || '').toLowerCase().includes(q) ||
+          String(m['이름'] || '').toLowerCase().includes(q) ||
+          String(m['세례명'] || '').toLowerCase().includes(q) ||
+          String(m.address || '').toLowerCase().includes(q)
+        )
+        .slice(0, 20);
+
+      if (!matches.length) {
+        box.innerHTML = '<div class="fid-result-item text-muted">검색 결과가 없습니다. 새 세대로 자동 생성됩니다.</div>';
+        box.classList.remove('d-none');
+        return;
+      }
+
+      box.innerHTML = matches.map((m) => `
+        <div class="fid-result-item d-flex justify-content-between align-items-center"
+             onclick="applyFidCandidate('${escapeJs(m.FID || '')}','${escapeJs(m.address || '')}','${escapeJs(m.city || '')}','${escapeJs(m.zipcode || '')}','${escapeJs(m['구역'] || '')}','${escapeJs(m['반'] || '')}')">
+          <div>
+            <span class="badge badge-fid me-1">${escapeHtml(m.FID || '')}</span>
+            <strong>${escapeHtml(m['이름'] || '')}</strong>
+            <span class="text-muted">(${escapeHtml(m['세례명'] || '-')})</span>
+            <div class="small text-muted">${escapeHtml([m.address, m.city, m.zipcode].filter(Boolean).join(', '))}</div>
+          </div>
+          <span class="btn btn-outline-primary btn-sm py-0 px-2">선택</span>
+        </div>
+      `).join('');
+
+      box.classList.remove('d-none');
+    }
+
+    function applyFidCandidate(fid, address, city, zipcode, district, subdistrict) {
+      document.getElementById('FID').value = fid;
+      if (address && !document.getElementById('address').value) document.getElementById('address').value = address;
+      if (city && !document.getElementById('city').value) document.getElementById('city').value = city;
+      if (zipcode && !document.getElementById('zipcode').value) document.getElementById('zipcode').value = zipcode;
+      if (district && !document.getElementById('구역').value) document.getElementById('구역').value = district;
+      syncRegSubdistrict(false);
+      if (subdistrict && !document.getElementById('반').value) document.getElementById('반').value = subdistrict;
+      document.getElementById('fidResults').classList.add('d-none');
+      syncFidBadge();
+    }
+
+    function handleRegisterSubmit(e) {
+      e.preventDefault();
+      const form = e.target;
+
+      const payload = {
+        FID: form.FID.value.trim(),
+        이름: form['이름'].value.trim(),
+        세례명: form['세례명'].value.trim(),
+        phone: form.phone.value.trim(),
+        email: form.email.value.trim(),
+        address: form.address.value.trim(),
+        city: form.city.value.trim(),
+        zipcode: form.zipcode.value.trim(),
+        구역: form['구역'].value.trim(),
+        반: form['반'].value.trim(),
+        단체명: form['단체명'].value.trim(),
+        구역참가: form['구역참가'].value.trim(),
+        참고: form['참고'].value.trim()
+      };
+
+      setLoading(true);
+      hideAlert();
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler((res) => {
+            setLoading(false);
+            if (res && res.success) {
+              showAlert(res.message || '신규 신자가 등록되었습니다.', 'success');
+              if (res.data) {
+                existingMembers.push(res.data);
+                populateReferenceLists(existingMembers);
+              }
+              resetFormAll(true);
+            } else {
+              showAlert((res && res.message) || '등록에 실패했습니다.', 'warning');
+            }
+          })
+          .withFailureHandler((err) => {
+            setLoading(false);
+            showAlert('서버 통신 오류: ' + (err.message || err), 'danger');
+          })
+          .addMember(payload);
+      }
+    }
+
+    function resetFormAll(keepAlert = false) {
+      document.getElementById('registerForm').reset();
+      document.getElementById('fidSearchInput').value = '';
+      document.getElementById('fidResults').classList.add('d-none');
+      syncFidBadge();
+      syncRegSubdistrict(true);
+      if (!keepAlert) hideAlert();
+    }
+
+    function setLoading(isLoading) {
+      document.getElementById('submitBtn').disabled = isLoading;
+      document.getElementById('submitSpinner').classList.toggle('d-none', !isLoading);
+    }
+
+    function showAlert(message, type) {
+      const el = document.getElementById('statusAlert');
+      el.className = `alert alert-${type} mb-4`;
+      el.textContent = message;
+      el.classList.remove('d-none');
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function hideAlert() {
+      const el = document.getElementById('statusAlert');
+      el.classList.add('d-none');
+      el.textContent = '';
+    }
+
+    function goBackToMain() {
+      if (typeof google !== 'undefined' && google.script && google.script.host && google.script.host.origin) {
+        window.top.location.href = google.script.host.origin;
+      } else if (window.history.length > 1) {
+        window.history.back();
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeJs(str) {
+      return String(str ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '\\"')
+        .replace(/\n/g, '\\n');
+    }
+  </script>
+</body>
+</html>
