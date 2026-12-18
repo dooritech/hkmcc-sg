@@ -57,6 +57,8 @@ window.ParishApi = {
     if (!data || data.success === false) throw new Error((data && data.message) || '명단 조회 실패');
     return Array.isArray(data.data) ? data.data : [];
   },
+  getLeaderAssignments: () => jsonpRequest({ action: 'leaderAssignments' }),
+  saveLeaderAssignments: (payload) => postApi('saveLeaderAssignments', payload),
   getGiftProjectData: () => jsonpRequest({ action: 'projects' }),
   getScopedRosterForLeader: (authPayload) =>
     jsonpRequest({ action: 'leaderRoster', phone: (authPayload && authPayload.phone) || '' }),
