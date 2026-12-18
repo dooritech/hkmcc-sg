@@ -158,6 +158,29 @@
       z-index: 1090;
     }
   </style>
+
+  async function loadAllData(notify = false) {
+  document.getElementById('loadingBanner').classList.remove('d-none');
+  document.getElementById('tableContainer').classList.add('d-none');
+  try {
+    const [members, res] = await Promise.all([
+      ParishApi.getMembers(),
+      ParishApi.getGiftProjectData()
+    ]);
+    allMembers = Array.isArray(members) ? members : [];
+    populateFilterDropdowns();
+    projects = (res && Array.isArray(res.projects)) ? res.projects : [];
+    logsByProject = (res && res.logsByProject) ? res.logsByProject : {};
+    if (!currentProjectId && projects.length > 0) currentProjectId = projects[0].projectId;
+    renderProjectSelect();
+    applyFilters();
+    if (notify) showToast('최신 데이터와 동기화되었습니다.', 'success');
+  } catch (err) {
+    showToast('동기화 실패: ' + (err.message || err), 'danger');
+  } finally {
+    document.getElementById('loadingBanner').classList.add('d-none');
+  }
+}
 </head>
 <body>
   <header class="topbar py-3 mb-3">
