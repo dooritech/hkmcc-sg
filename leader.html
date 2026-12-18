@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>구역·반 명단 및 달력 수령관리 · 본당 신자관리</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <style>
+    body {
+      background-color: #f4f6f9;
+      color: #1e293b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    }
+
+    .top-banner {
+      background: linear-gradient(135deg, #163a5f 0%, #245b8c 100%);
+      color: #fff;
+    }
+
+    .card-box {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .badge-fid {
+      background-color: #e8eff6;
+      color: #1f4e78;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 600;
+    }
+
+    .cal-toggle-btn {
+      font-size: 0.78rem;
+      padding: 0.26rem 0.68rem;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <header class="top-banner py-3 mb-4 shadow-sm">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-calendar2-check-fill fs-4"></i>
+        <div>
+          <h1 class="h5 mb-0 fw-bold">구역장 · 반장 소속 명단 및 달력 수령관리</h1>
+          <small class="text-white-50">본인 전화번호 인증 · 현재 진행중 프로젝트 기준 (가정 FID당 설정 수량)</small>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container pb-5" style="max-width: 860px;">
+    <!-- 본인 전화번호 입력 폼 -->
+    <section class="card-box p-3 p-md-4 mb-4">
+      <div id="alertBox" class="alert d-none mb-3" role="alert"></div>
+
+      <form id="leaderPhoneForm" onsubmit="handlePhoneSubmit(event)">
+        <label for="leaderPhoneInput" class="form-label small fw-semibold">
+          본인 전화번호 (phone) <span class="text-danger">*</span>
+        </label>
+        <div class="input-group">
+          <span class="input-group-text bg-white"><i class="bi bi-telephone-fill text-primary"></i></span>
+          <input
+            type="tel"
+            id="leaderPhoneInput"
+            class="form-control"
+            placeholder="예: 408-483-3345 또는 4084833345"
+            required
+            autocomplete="tel"
+          />
+          <button type="submit" id="lookupBtn" class="btn btn-primary px-4 fw-semibold">
+            <span id="lookupSpinner" class="spinner-border spinner-border-sm d-none me-1"></span>
+            명단 조회
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 조회 결과 영역 -->
+    <section id="rosterSection" class="card-box p-3 p-md-4 d-none">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3 pb-3 border-bottom">
+        <div>
+          <span class="badge bg-primary me-1" id="roleBadge">-</span>
+          <strong id="leaderSummaryTitle">-</strong>
+          <div class="small text-muted mt-1" id="scopeSummaryText">-</div>
+          <div class="small text-success fw-semibold mt-1" id="activeProjectBanner">-</div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="badge text-bg-success-subtle text-success border border-success-subtle" id="householdSummaryBadge">
+            가정 수령: 0/0세대
+          </span>
+          <span class="badge text-bg-light border" id="memberCountBadge">0명</span>
+          <input
+            type="text"
+            id="localFilterInput"
+            class="form-control form-control-sm"
+            style="width: 175px;"
+            placeholder="이름·세례명·FID 검색"
+            oninput="renderScopedRows()"
+          />
+        </div>
+      </div>
+
+      <div id="statusToastInline" class="alert alert-success py-2 px-3 small d-none mb-3"></div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 75px;">PID</th>
+              <th style="width: 115px;">FID</th>
+              <th>이름</th>
+              <th>세례명</th>
+              <th style="width: 195px;">달력 수령여부 (변경)</th>
+            </tr>
+          </thead>
+          <tbody id="scopedTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let verifiedPhone = '';
+    let currentRoster = [];
+    let currentActiveProject = null;
+    let currentHouseholdSummary = null;
+    let busyFids = new Set();
+
+    function handlePhoneSubmit(e) {
+      e.preventDefault();
+      const phoneVal = String(document.getElementById('leaderPhoneInput').value || '').trim();
+      if (!phoneVal) {
+        showAlert('전화번호를 입력해 주세요.', 'warning');
+        return;
+      }
+
+      setBusy(true);
+      hideAlert();
+      document.getElementById('statusToastInline').classList.add('d-none');
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler((res) => {
+            setBusy(false);
+            if (res && res.success) {
+              verifiedPhone = phoneVal;
+              currentRoster = Array.isArray(res.members) ? res.members : [];
+              currentActiveProject = res.activeProject || null;
+              currentHouseholdSummary = res.householdSummary || {
+                totalHouseholds: 0,
+                receivedHouseholds: 0,
+                perHouseholdQty: 1,
+                receivedTotalQty: 0
+              };
+
+              const info = res.leaderInfo || {};
+              const perHh = currentHouseholdSummary.perHouseholdQty ?? 1;
+              document.getElementById('roleBadge').textContent = info.직책 || '직분자';
+              document.getElementById('leaderSummaryTitle').textContent = info.이름 || '';
+              document.getElementById('scopeSummaryText').textContent =
+                info.소속범위 ? `조회 범위: ${info.소속범위}` : '';
+
+              document.getElementById('activeProjectBanner').textContent = currentActiveProject
+                ? `진행중 프로젝트: ${currentActiveProject.projectName} (${currentActiveProject.status || '진행중'}) · 가정(FID)당 ${perHh}개`
+                : '현재 진행중으로 표시된 프로젝트가 없습니다.';
+
+              renderHouseholdSummaryBadge();
+              document.getElementById('localFilterInput').value = '';
+              document.getElementById('rosterSection').classList.remove('d-none');
+              renderScopedRows();
+            } else {
+              verifiedPhone = '';
+              currentRoster = [];
+              document.getElementById('rosterSection').classList.add('d-none');
+              showAlert((res && res.message) || '조회 결과가 없습니다.', 'warning');
+            }
+          })
+          .withFailureHandler((err) => {
+            setBusy(false);
+            showAlert('조회 중 오류가 발생했습니다: ' + (err.message || err), 'danger');
+          })
+          .getScopedRosterForLeader({ phone: phoneVal });
+      }
+    }
+
+    function toggleHouseholdGift(fid, pid, currentStatus) {
+      if (!verifiedPhone) {
+        showAlert('먼저 본인 전화번호로 조회해 주세요.', 'warning');
+        return;
+      }
+
+      const key = String(fid || pid);
+      if (busyFids.has(key)) return;
+      busyFids.add(key);
+
+      const nextStatus = currentStatus === '수령완료' ? '미수령' : '수령완료';
+      const prevRoster = currentRoster.map((item) => Object.assign({}, item));
+      const prevSummary = Object.assign({}, currentHouseholdSummary || {});
+
+      currentRoster.forEach((m) => {
+        const sameHousehold = fid
+          ? String(m.FID || '') === String(fid)
+          : String(m.PID || '') === String(pid);
+        if (sameHousehold) {
+          m['달력수령'] = nextStatus;
+        }
+      });
+
+      if (currentHouseholdSummary && fid) {
+        const delta = nextStatus === '수령완료' ? 1 : -1;
+        const perHh = Number(currentHouseholdSummary.perHouseholdQty ?? 1);
+        const nextDone = Math.max(
+          0,
+          Math.min(currentHouseholdSummary.totalHouseholds || 0, (currentHouseholdSummary.receivedHouseholds || 0) + delta)
+        );
+        currentHouseholdSummary.receivedHouseholds = nextDone;
+        currentHouseholdSummary.receivedTotalQty = nextDone * perHh;
+        renderHouseholdSummaryBadge();
+      }
+      renderScopedRows();
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler((res) => {
+            busyFids.delete(key);
+            if (res && res.success) {
+              const finalStatus = res.status || nextStatus;
+              currentRoster.forEach((m) => {
+                const sameHousehold = res.fid
+                  ? String(m.FID || '') === String(res.fid)
+                  : (fid ? String(m.FID || '') === String(fid) : String(m.PID || '') === String(pid));
+                if (sameHousehold) {
+                  m['달력수령'] = finalStatus;
+                }
+              });
+              if (res.householdSummary) {
+                currentHouseholdSummary = res.householdSummary;
+                renderHouseholdSummaryBadge();
+              }
+              renderScopedRows();
+              showInlineStatus(res.message || `${res.fid || ''} 가정 수령여부가 '${finalStatus}'로 변경되었습니다.`, 'success');
+            } else {
+              currentRoster = prevRoster;
+              currentHouseholdSummary = prevSummary;
+              renderHouseholdSummaryBadge();
+              renderScopedRows();
+              showInlineStatus((res && res.message) || '변경에 실패했습니다.', 'danger');
+            }
+          })
+          .withFailureHandler((err) => {
+            busyFids.delete(key);
+            currentRoster = prevRoster;
+            currentHouseholdSummary = prevSummary;
+            renderHouseholdSummaryBadge();
+            renderScopedRows();
+            showInlineStatus('저장 오류: ' + (err.message || err), 'danger');
+          })
+          .toggleHouseholdGiftForLeader({
+            phone: verifiedPhone,
+            fid: fid,
+            pid: pid,
+            nextStatus: nextStatus === '수령완료' ? '완료' : '미수령'
+          });
+      }
+    }
+
+    function renderHouseholdSummaryBadge() {
+      const total = (currentHouseholdSummary && currentHouseholdSummary.totalHouseholds) || 0;
+      const done = (currentHouseholdSummary && currentHouseholdSummary.receivedHouseholds) || 0;
+      const perHh = (currentHouseholdSummary && currentHouseholdSummary.perHouseholdQty !== undefined)
+        ? Number(currentHouseholdSummary.perHouseholdQty)
+        : 1;
+      const totalQty = done * perHh;
+
+      document.getElementById('householdSummaryBadge').textContent =
+        `가정 수령: ${done}/${total}세대 · 가정당 ${perHh}개 (총 ${totalQty}개)`;
+    }
+
+    function showInlineStatus(msg, variant) {
+      const box = document.getElementById('statusToastInline');
+      box.className = `alert alert-${variant} py-2 px-3 small mb-3`;
+      box.textContent = msg;
+      box.classList.remove('d-none');
+    }
+
+    function renderScopedRows() {
+      const q = String(document.getElementById('localFilterInput').value || '').trim().toLowerCase();
+      const rows = currentRoster.filter((m) => {
+        if (!q) return true;
+        return (
+          String(m.PID || '').toLowerCase().includes(q) ||
+          String(m.FID || '').toLowerCase().includes(q) ||
+          String(m['이름'] || '').toLowerCase().includes(q) ||
+          String(m['세례명'] || '').toLowerCase().includes(q) ||
+          String(m['달력수령'] || '').toLowerCase().includes(q)
+        );
+      });
+
+      const perHh = (currentHouseholdSummary && currentHouseholdSummary.perHouseholdQty !== undefined)
+        ? Number(currentHouseholdSummary.perHouseholdQty)
+        : 1;
+
+      document.getElementById('memberCountBadge').textContent = `${rows.length}명`;
+      const tbody = document.getElementById('scopedTableBody');
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">표시할 신자가 없습니다.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map((m) => {
+        const received = m['달력수령'] === '수령완료';
+        const key = String(m.FID || m.PID);
+        const isBusy = busyFids.has(key);
+        const btnClass = received ? 'btn-success' : 'btn-outline-warning text-dark';
+        const iconClass = received ? 'bi-check-circle-fill' : 'bi-calendar-plus';
+        const btnText = received
+          ? `수령완료 (${perHh}개)`
+          : `미수령 (완료 ${perHh}개)`;
+
+        return `
+          <tr>
+            <td class="text-muted fw-semibold">${escapeHtml(m.PID)}</td>
+            <td><span class="badge badge-fid">${escapeHtml(m.FID)}</span></td>
+            <td class="fw-bold">${escapeHtml(m['이름'])}</td>
+            <td>${escapeHtml(m['세례명'] || '-')}</td>
+            <td>
+              <button
+                type="button"
+                class="btn ${btnClass} cal-toggle-btn"
+                ${isBusy ? 'disabled' : ''}
+                onclick="toggleHouseholdGift('${escapeJs(m.FID || '')}', '${escapeJs(m.PID || '')}', '${received ? '수령완료' : '미수령'}')"
+              >
+                <i class="bi ${iconClass} me-1"></i>${btnText}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function setBusy(busy) {
+      document.getElementById('lookupBtn').disabled = busy;
+      document.getElementById('lookupSpinner').classList.toggle('d-none', !busy);
+    }
+
+    function showAlert(msg, type) {
+      const el = document.getElementById('alertBox');
+      el.className = `alert alert-${type} mb-3`;
+      el.textContent = msg;
+      el.classList.remove('d-none');
+    }
+
+    function hideAlert() {
+      const el = document.getElementById('alertBox');
+      el.classList.add('d-none');
+      el.textContent = '';
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeJs(s) {
+      return String(s ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '\\"')
+        .replace(/\n/g, '\\n');
+    }
+  </script>
+</body>
+</html>
