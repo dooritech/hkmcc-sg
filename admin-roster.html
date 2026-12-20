@@ -121,7 +121,7 @@
       </div>
       <div class="col-12 col-md-4">
         <div class="card p-3 stat-card">
-          <div class="text-muted small">현재 프로젝트 수령 완료</div>
+          <div class="text-muted small" id="statReceivedLabel">현재 프로젝트 수령 완료</div>
           <div class="stat-value mt-1 text-success" id="statReceived">0명</div>
           <div class="small text-muted mt-1" id="statQty">총 수량 0</div>
         </div>
@@ -280,6 +280,13 @@
               <label class="form-label small">프로젝트명 *</label>
               <input type="text" id="prjName" class="form-control form-control-sm" required />
             </div>
+            <div class="mb-2">
+              <label class="form-label small">지급 단위</label>
+              <select id="prjDistributionMode" class="form-select form-select-sm" onchange="syncProjectQtyByMode()">
+                <option value="household">가정당 1개 지급 (세대 내 1명 수령 시 나머지 잠금)</option>
+                <option value="individual">개인당 지급 (구성원별 개별 수령)</option>
+              </select>
+            </div>
             <div class="row g-2 mb-2">
               <div class="col-6">
                 <label class="form-label small">상태</label>
@@ -289,8 +296,8 @@
                 </select>
               </div>
               <div class="col-6">
-                <label class="form-label small">세대당 수량</label>
-                <input type="number" id="prjHouseholdQty" class="form-control form-control-sm" value="1" min="0" />
+                <label class="form-label small" id="prjQtyLabel">지급 수량</label>
+                <input type="number" id="prjQty" class="form-control form-control-sm" value="1" min="1" />
               </div>
             </div>
             <div class="mb-2">
@@ -417,6 +424,44 @@
       return String(member.phone || member['전화번호'] || member['연락처'] || '').trim();
     }
 
+    function getHouseholdKey(member) {
+      const fid = String(member.FID || '').trim();
+      const pid = String(member.PID || '').trim();
+      return fid || `__PID_${pid}`;
+    }
+
+    function getCurrentProject() {
+      return projects.find((p) => p.projectId === currentProjectId) || null;
+    }
+
+    function getProjectMode(prj) {
+      if (!prj) return 'household';
+      if (prj.distributionMode === 'individual' || prj.distributionMode === 'household') {
+        return prj.distributionMode;
+      }
+      const perPerson = Number(prj.perPersonQty) || 0;
+      const perHousehold = Number(prj.perHouseholdQty) || 0;
+      return perPerson > 0 && perHousehold === 0 ? 'individual' : 'household';
+    }
+
+    function buildHouseholdReceiverMap(memberList, logsMap) {
+      const lockedByHousehold = {};
+      memberList.forEach((m) => {
+        const pid = String(m.PID || '').trim();
+        const rec = logsMap[pid];
+        if (rec && rec.status === '완료') {
+          const key = getHouseholdKey(m);
+          if (!lockedByHousehold[key]) {
+            lockedByHousehold[key] = {
+              pid,
+              name: String(m['이름'] || pid).trim()
+            };
+          }
+        }
+      });
+      return lockedByHousehold;
+    }
+
     async function loadAllData(showMessage = false) {
       const auth = ensureAdminAuth();
       if (!auth) return;
@@ -456,23 +501,26 @@
         currentProjectId = active.projectId;
       }
 
-      sel.innerHTML = projects.map((p) =>
-        `<option value="${escapeHtml(p.projectId)}" ${p.projectId === currentProjectId ? 'selected' : ''}>
-          ${escapeHtml(p.projectName)} (${escapeHtml(p.status)})
-        </option>`
-      ).join('');
+      sel.innerHTML = projects.map((p) => {
+        const modeLabel = getProjectMode(p) === 'household' ? '가정당 1개' : '개인당';
+        return `<option value="${escapeHtml(p.projectId)}" ${p.projectId === currentProjectId ? 'selected' : ''}>
+          ${escapeHtml(p.projectName)} · ${modeLabel} (${escapeHtml(p.status)})
+        </option>`;
+      }).join('');
 
       updateProjectMeta();
     }
 
     function updateProjectMeta() {
-      const prj = projects.find((p) => p.projectId === currentProjectId);
+      const prj = getCurrentProject();
       const meta = document.getElementById('projectMeta');
       if (!prj) {
         meta.textContent = '';
         return;
       }
-      meta.textContent = `ID: ${prj.projectId} · 세대당 기본 ${prj.perHouseholdQty ?? 1}개 · ${prj.description || '설명 없음'}`;
+      const mode = getProjectMode(prj);
+      const qtyText = mode === 'household' ? '가정당 1개 고정' : `개인당 ${Number(prj.perPersonQty) || 1}개`;
+      meta.textContent = `ID: ${prj.projectId} · ${qtyText} · ${prj.description || '설명 없음'}`;
     }
 
     function handleProjectChange() {
@@ -507,6 +555,9 @@
       const giftFilter = document.getElementById('giftFilter').value;
       const includeDeleted = document.getElementById('includeDeletedCheck').checked;
       const logsMap = logsByProject[currentProjectId] || {};
+      const prj = getCurrentProject();
+      const mode = getProjectMode(prj);
+      const lockedByHousehold = buildHouseholdReceiverMap(members, logsMap);
 
       return members.filter((m) => {
         const deleted = isDeleted(m);
@@ -515,14 +566,19 @@
         if (dist && String(m['구역'] || '').trim() !== dist) return false;
         if (sub && String(m['반'] || '').trim() !== sub) return false;
 
-        const rec = logsMap[String(m.PID || '').trim()] || {};
-        const status = rec.status === '완료' ? '완료' : '미수령';
-        if (giftFilter && status !== giftFilter) return false;
+        const pid = String(m.PID || '').trim();
+        const rec = logsMap[pid] || {};
+        const locker = lockedByHousehold[getHouseholdKey(m)];
+        const isLockedBySibling = mode === 'household' && locker && locker.pid !== pid;
+        const status = rec.status === '완료' ? '완료' : (isLockedBySibling ? '가족완료' : '미수령');
+
+        if (giftFilter === '완료' && status !== '완료' && status !== '가족완료') return false;
+        if (giftFilter === '미수령' && status !== '미수령') return false;
 
         if (!q) return true;
         const phone = getMemberPhone(m);
         return (
-          String(m.PID || '').toLowerCase().includes(q) ||
+          pid.toLowerCase().includes(q) ||
           String(m.FID || '').toLowerCase().includes(q) ||
           String(m['이름'] || '').toLowerCase().includes(q) ||
           String(m['세례명'] || '').toLowerCase().includes(q) ||
@@ -534,26 +590,45 @@
     }
 
     function renderTable() {
+      const prj = getCurrentProject();
+      const mode = getProjectMode(prj);
       const filtered = getFilteredMembers();
       const logsMap = logsByProject[currentProjectId] || {};
+      const lockedByHousehold = buildHouseholdReceiverMap(members, logsMap);
       const activeTotal = members.filter((m) => !isDeleted(m)).length;
 
       const fids = new Set(filtered.map((m) => String(m.FID || '').trim()).filter(Boolean));
       let receivedCount = 0;
       let totalQty = 0;
 
-      filtered.forEach((m) => {
-        const rec = logsMap[String(m.PID || '').trim()];
-        if (rec && rec.status === '완료') {
-          receivedCount += 1;
-          totalQty += Number(rec.quantity) || 0;
-        }
-      });
+      if (mode === 'household') {
+        const doneHouseholds = new Set();
+        filtered.forEach((m) => {
+          const pid = String(m.PID || '').trim();
+          const rec = logsMap[pid];
+          if (rec && rec.status === '완료') {
+            doneHouseholds.add(getHouseholdKey(m));
+          }
+        });
+        receivedCount = doneHouseholds.size;
+        totalQty = doneHouseholds.size;
+        document.getElementById('statReceivedLabel').textContent = '수령 완료 세대 (가정당 1개)';
+        document.getElementById('statReceived').textContent = `${receivedCount}세대`;
+      } else {
+        filtered.forEach((m) => {
+          const rec = logsMap[String(m.PID || '').trim()];
+          if (rec && rec.status === '완료') {
+            receivedCount += 1;
+            totalQty += Math.max(1, Number(rec.quantity) || Number(prj && prj.perPersonQty) || 1);
+          }
+        });
+        document.getElementById('statReceivedLabel').textContent = '현재 프로젝트 수령 완료';
+        document.getElementById('statReceived').textContent = `${receivedCount}명`;
+      }
 
       document.getElementById('statMembers').textContent = `${filtered.length} / ${activeTotal}`;
       document.getElementById('statHouseholds').textContent = `${fids.size} 세대`;
-      document.getElementById('statHouseholdDetail').textContent = `표시 대상 기준 고유 FID`;
-      document.getElementById('statReceived').textContent = `${receivedCount}명`;
+      document.getElementById('statHouseholdDetail').textContent = '표시 대상 기준 고유 FID';
       document.getElementById('statQty').textContent = `총 수량 ${totalQty}`;
 
       const tbody = document.getElementById('rosterTbody');
@@ -570,8 +645,38 @@
         const phone = getMemberPhone(m);
         const rec = logsMap[pid] || {};
         const isDone = rec.status === '완료';
-        const qty = Number(rec.quantity) || 0;
+        const locker = lockedByHousehold[getHouseholdKey(m)];
+        const isLockedBySibling = mode === 'household' && !isDone && locker && locker.pid !== pid;
+        const qty = mode === 'household'
+          ? (isDone ? 1 : 0)
+          : (isDone ? Math.max(1, Number(rec.quantity) || Number(prj && prj.perPersonQty) || 1) : 0);
         const deleted = isDeleted(m);
+
+        let giftBtnHtml = '';
+        if (isDone) {
+          giftBtnHtml = `
+            <button type="button" class="btn btn-sm btn-success" onclick="toggleGift('${escapeHtml(pid)}')">
+              수령완료 (${qty})
+            </button>
+          `;
+        } else if (isLockedBySibling) {
+          giftBtnHtml = `
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              disabled
+              title="같은 가정(${escapeHtml(locker.name)})이 이미 수령했습니다."
+            >
+              가족 수령됨
+            </button>
+          `;
+        } else {
+          giftBtnHtml = `
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleGift('${escapeHtml(pid)}')">
+              미수령
+            </button>
+          `;
+        }
 
         return `
           <tr class="${deleted ? 'deleted-row' : ''}">
@@ -583,15 +688,7 @@
             <td class="text-nowrap">${escapeHtml(m['구역'] || '-')}</td>
             <td class="text-nowrap">${escapeHtml(m['반'] || '-')}</td>
             <td class="text-nowrap">${escapeHtml(m['직책'] || '-')}</td>
-            <td>
-              <button
-                type="button"
-                class="btn btn-sm ${isDone ? 'btn-success' : 'btn-outline-secondary'}"
-                onclick="toggleGift('${escapeHtml(pid)}')"
-              >
-                ${isDone ? '수령완료' : '미수령'}
-              </button>
-            </td>
+            <td>${giftBtnHtml}</td>
             <td>${qty}</td>
             <td class="text-truncate" style="max-width: 180px;" title="${escapeHtml(m['참고'] || '')}">
               ${escapeHtml(m['참고'] || '-')}
@@ -619,10 +716,13 @@
         showToast('먼저 선물 프로젝트를 선택해 주세요.', 'warning');
         return;
       }
-      const prj = projects.find((p) => p.projectId === currentProjectId);
+      const prj = getCurrentProject();
+      const mode = getProjectMode(prj);
       const current = (logsByProject[currentProjectId] && logsByProject[currentProjectId][pid]) || {};
       const nextStatus = current.status === '완료' ? '미수령' : '완료';
-      const nextQty = nextStatus === '완료' ? (Number(prj && prj.perHouseholdQty) || 1) : 0;
+      const nextQty = nextStatus === '완료'
+        ? (mode === 'household' ? 1 : Math.max(1, Number(prj && prj.perPersonQty) || 1))
+        : 0;
 
       try {
         const res = await window.ParishApi.saveGiftRecord({
@@ -631,7 +731,7 @@
           status: nextStatus,
           quantity: nextQty,
           receivedAt: nextStatus === '완료' ? new Date().toISOString().slice(0, 16).replace('T', ' ') : '',
-          note: '대시보드 토글'
+          note: mode === 'household' ? '대시보드 토글 (가정당 1개)' : '대시보드 토글 (개인당)'
         });
         if (!res || res.success === false) throw new Error(res && res.message);
         if (!logsByProject[currentProjectId]) logsByProject[currentProjectId] = {};
@@ -731,24 +831,48 @@
       }
     });
 
+    function syncProjectQtyByMode() {
+      const mode = document.getElementById('prjDistributionMode').value;
+      const qtyInput = document.getElementById('prjQty');
+      const label = document.getElementById('prjQtyLabel');
+      if (mode === 'household') {
+        qtyInput.value = 1;
+        qtyInput.readOnly = true;
+        label.textContent = '가정당 수량 (1 고정)';
+      } else {
+        qtyInput.readOnly = false;
+        if (!Number(qtyInput.value) || Number(qtyInput.value) < 1) qtyInput.value = 1;
+        label.textContent = '개인당 수량';
+      }
+    }
+
     function openProjectModal() {
-      const prj = projects.find((p) => p.projectId === currentProjectId);
+      const prj = getCurrentProject();
+      const mode = getProjectMode(prj);
       document.getElementById('prjId').value = prj ? prj.projectId : '';
       document.getElementById('prjName').value = prj ? prj.projectName : '';
+      document.getElementById('prjDistributionMode').value = mode;
       document.getElementById('prjStatus').value = prj ? prj.status : '진행중';
-      document.getElementById('prjHouseholdQty').value = prj ? (prj.perHouseholdQty ?? 1) : 1;
+      document.getElementById('prjQty').value = mode === 'household'
+        ? 1
+        : Math.max(1, Number(prj && prj.perPersonQty) || 1);
       document.getElementById('prjDesc').value = prj ? (prj.description || '') : '';
       document.getElementById('prjInitAll').checked = !prj;
+      syncProjectQtyByMode();
       projectModalInstance.show();
     }
 
     document.getElementById('projectForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const mode = document.getElementById('prjDistributionMode').value;
+      const qty = Math.max(1, Number(document.getElementById('prjQty').value) || 1);
       const payload = {
         projectId: document.getElementById('prjId').value.trim(),
         projectName: document.getElementById('prjName').value.trim(),
+        distributionMode: mode,
         status: document.getElementById('prjStatus').value,
-        perHouseholdQty: Number(document.getElementById('prjHouseholdQty').value) || 0,
+        perPersonQty: mode === 'individual' ? qty : 0,
+        perHouseholdQty: mode === 'household' ? 1 : 0,
         description: document.getElementById('prjDesc').value.trim(),
         initAllMembers: document.getElementById('prjInitAll').checked
       };
