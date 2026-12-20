@@ -2,7 +2,7 @@
   'use strict';
 
   // 실제 배포된 Google Apps Script 웹 앱(/exec) URL로 교체하세요.
-  const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbxQapRbq_ksvUDT5YPp3qnllU4XuDEju51hs_15Uz3leWEGPA_hNrhqtQB_z7eIYSf0/exec';
+  const API_BASE_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
   const JSONP_TIMEOUT_MS = 15000;
 
   function ensureConfigured() {
@@ -137,8 +137,9 @@
     // 관리자 포털: 구역장·반장 임명/수정/해제 저장
     saveLeaderAssignments: (payload) => postApi('saveLeaderAssignments', payload),
 
-    // 신자 CRUD
+    // 신자 CRUD 및 세대(FID) 일괄 등록
     addMember: (payload) => postApi('addMember', payload),
+    addHouseholdMembers: (payload) => postApi('addHouseholdMembers', payload),
     updateMember: (payload) => postApi('updateMember', payload),
     deleteMember: (payload) => postApi('deleteMember', payload),
 
