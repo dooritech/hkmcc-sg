@@ -142,6 +142,7 @@
     addHouseholdMembers: (payload) => postApi('addHouseholdMembers', payload),
     updateMember: (payload) => postApi('updateMember', payload),
     deleteMember: (payload) => postApi('deleteMember', payload),
+    hardDeleteMember: (payload) => postApi('hardDeleteMember', payload),
 
     // 선물 프로젝트 및 수령기록 쓰기
     saveGiftProject: (payload) => postApi('saveGiftProject', payload),
