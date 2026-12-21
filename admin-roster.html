@@ -7,80 +7,32 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
   <style>
-    body {
-      background: #f4f6f9;
-      color: #1f2937;
-    }
-    .page-shell {
-      max-width: 1360px;
-    }
-    .card {
-      border: 0;
-      border-radius: 14px;
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
-    }
-    .stat-card .stat-value {
-      font-size: 1.55rem;
-      font-weight: 700;
-      line-height: 1.15;
-    }
-    .table-wrap {
-      max-height: 62vh;
-      overflow: auto;
-    }
-    .table thead th {
-      position: sticky;
-      top: 0;
-      background: #f8fafc;
-      z-index: 2;
-      white-space: nowrap;
-    }
-    .deleted-row {
-      opacity: 0.65;
-      background: #fff5f5;
-    }
-    .toast-stack {
-      position: fixed;
-      right: 20px;
-      bottom: 20px;
-      z-index: 1090;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-width: 360px;
-    }
+    body { background: #f4f6f9; color: #1f2937; }
+    .page-shell { max-width: 1360px; }
+    .card { border: 0; border-radius: 14px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05); }
+    .stat-card .stat-value { font-size: 1.55rem; font-weight: 700; line-height: 1.15; }
+    .table-wrap { max-height: 62vh; overflow: auto; }
+    .table thead th { position: sticky; top: 0; background: #f8fafc; z-index: 2; white-space: nowrap; }
+    .deleted-row { opacity: 0.65; background: #fff5f5; }
+    .toast-stack { position: fixed; right: 20px; bottom: 20px; z-index: 1090; display: flex; flex-direction: column; gap: 8px; max-width: 360px; }
   </style>
 </head>
 <body>
   <div class="container-fluid py-4 px-3 px-md-4 page-shell">
-    <!-- 상단 헤더 -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>
         <h1 class="h4 fw-bold mb-1">교적·선물수령 대시보드</h1>
-        <p class="text-muted small mb-0">
-          관리자 인증 세션: <strong id="adminSessionBadge">-</strong>
-        </p>
+        <p class="text-muted small mb-0">관리자 인증 세션: <strong id="adminSessionBadge">-</strong></p>
       </div>
       <div class="d-flex flex-wrap gap-2">
-        <a href="./index.html" class="btn btn-outline-secondary btn-sm">
-          <i class="bi bi-house me-1"></i>시작화면
-        </a>
-        <a href="./register.html" class="btn btn-outline-primary btn-sm">
-          <i class="bi bi-person-plus me-1"></i>신규 등록
-        </a>
-        <a href="./admin.html" class="btn btn-outline-dark btn-sm">
-          <i class="bi bi-shield-lock me-1"></i>직분 포털
-        </a>
-        <button type="button" class="btn btn-primary btn-sm" onclick="loadAllData(true)">
-          <i class="bi bi-arrow-repeat me-1"></i>동기화
-        </button>
-        <button type="button" class="btn btn-outline-danger btn-sm" onclick="logoutAdmin()">
-          <i class="bi bi-box-arrow-right me-1"></i>로그아웃
-        </button>
+        <a href="./index.html" class="btn btn-outline-secondary btn-sm">시작화면</a>
+        <a href="./register.html" class="btn btn-outline-primary btn-sm">신규 등록</a>
+        <a href="./admin.html" class="btn btn-outline-dark btn-sm">직분 포털</a>
+        <button type="button" class="btn btn-primary btn-sm" onclick="loadAllData(true)">동기화</button>
+        <button type="button" class="btn btn-outline-danger btn-sm" onclick="logoutAdmin()">로그아웃</button>
       </div>
     </div>
 
-    <!-- 선물 프로젝트 선택 & 관리 바 -->
     <div class="card p-3 mb-3">
       <div class="row g-2 align-items-center">
         <div class="col-12 col-md-4">
@@ -93,30 +45,25 @@
           <div class="small text-muted mt-md-4" id="projectMeta">프로젝트 정보를 불러오는 중입니다.</div>
         </div>
         <div class="col-12 col-md-4 text-md-end mt-md-4">
-          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openProjectModal()">
-            <i class="bi bi-folder-plus me-1"></i>프로젝트 생성/수정
-          </button>
-          <button type="button" class="btn btn-outline-primary btn-sm" onclick="initCurrentProjectMembers()">
-            <i class="bi bi-person-check me-1"></i>누락자 미수령 세팅
-          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openProjectModal()">프로젝트 생성/수정</button>
+          <button type="button" class="btn btn-outline-primary btn-sm" onclick="initCurrentProjectMembers()">누락자 미수령 세팅</button>
         </div>
       </div>
     </div>
 
-    <!-- 3단 요약 카드 -->
     <div class="row g-3 mb-3">
       <div class="col-12 col-md-4">
         <div class="card p-3 stat-card">
           <div class="text-muted small">필터 대상 신자 / 전체</div>
           <div class="stat-value mt-1" id="statMembers">0 / 0</div>
-          <div class="small text-muted mt-1" id="statDeletedNote">말소/전출 제외 기준</div>
+          <div class="small text-muted mt-1">말소/전출 제외 기준</div>
         </div>
       </div>
       <div class="col-12 col-md-4">
         <div class="card p-3 stat-card">
           <div class="text-muted small">세대(FID) 현황</div>
           <div class="stat-value mt-1" id="statHouseholds">0 세대</div>
-          <div class="small text-muted mt-1" id="statHouseholdDetail">중복 제외 집계</div>
+          <div class="small text-muted mt-1">표시 대상 기준 고유 FID</div>
         </div>
       </div>
       <div class="col-12 col-md-4">
@@ -128,32 +75,22 @@
       </div>
     </div>
 
-    <!-- 필터 바 -->
     <div class="card p-3 mb-3">
       <div class="row g-2">
         <div class="col-12 col-md-4">
-          <input
-            type="text"
-            id="searchInput"
-            class="form-control form-control-sm"
-            placeholder="이름·세례명·PID·FID·전화번호 검색 (하이픈 무관)"
-            oninput="renderTable()"
-          />
+          <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="이름·세례명·PID·FID·전화번호 검색 (하이픈 무관)" oninput="renderTable()" />
         </div>
         <div class="col-6 col-md-2">
-          <select id="districtFilter" class="form-select form-select-sm" onchange="renderTable()">
-            <option value="">전체 구역</option>
-          </select>
+          <select id="districtFilter" class="form-select form-select-sm" onchange="renderTable()"><option value="">전체 구역</option></select>
         </div>
         <div class="col-6 col-md-2">
-          <select id="subdistrictFilter" class="form-select form-select-sm" onchange="renderTable()">
-            <option value="">전체 반</option>
-          </select>
+          <select id="subdistrictFilter" class="form-select form-select-sm" onchange="renderTable()"><option value="">전체 반</option></select>
         </div>
         <div class="col-6 col-md-2">
           <select id="giftFilter" class="form-select form-select-sm" onchange="renderTable()">
             <option value="">전체 수령상태</option>
             <option value="완료">수령완료</option>
+            <option value="가족완료">가족수령됨</option>
             <option value="미수령">미수령</option>
           </select>
         </div>
@@ -166,91 +103,43 @@
       </div>
     </div>
 
-    <!-- 교적 테이블 -->
     <div class="card p-3">
       <div class="table-wrap">
         <table class="table table-hover align-middle small mb-0">
           <thead>
             <tr>
-              <th>PID</th>
-              <th>FID</th>
-              <th>이름</th>
-              <th>세례명</th>
-              <th>전화번호</th>
-              <th>구역</th>
-              <th>반</th>
-              <th>직책</th>
-              <th>수령상태</th>
-              <th>수량</th>
-              <th>참고</th>
-              <th class="text-end">관리</th>
+              <th>PID</th><th>FID</th><th>이름</th><th>세례명</th><th>전화번호</th><th>구역</th><th>반</th><th>직책</th><th>수령상태</th><th>수량</th><th>참고</th><th class="text-end">관리</th>
             </tr>
           </thead>
           <tbody id="rosterTbody">
-            <tr>
-              <td colspan="12" class="text-center text-muted py-4">데이터를 불러오는 중...</td>
-            </tr>
+            <tr><td colspan="12" class="text-center text-muted py-4">데이터를 불러오는 중...</td></tr>
           </tbody>
         </table>
       </div>
     </div>
   </div>
 
-  <!-- 신자 수정 모달 -->
   <div class="modal fade" id="memberModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title" id="memberModalTitle">신자 정보 수정</h5>
+          <h5 class="modal-title">신자 정보 수정</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <form id="memberEditForm">
           <div class="modal-body">
             <div class="row g-2">
-              <div class="col-6 col-md-3">
-                <label class="form-label small">PID</label>
-                <input type="text" id="editPid" class="form-control form-control-sm" readonly />
-              </div>
-              <div class="col-6 col-md-3">
-                <label class="form-label small">FID</label>
-                <input type="text" id="editFid" class="form-control form-control-sm" />
-              </div>
-              <div class="col-6 col-md-3">
-                <label class="form-label small">이름 *</label>
-                <input type="text" id="editName" class="form-control form-control-sm" required />
-              </div>
-              <div class="col-6 col-md-3">
-                <label class="form-label small">세례명</label>
-                <input type="text" id="editBaptism" class="form-control form-control-sm" />
-              </div>
-              <div class="col-6 col-md-4">
-                <label class="form-label small">전화번호</label>
-                <input type="text" id="editPhone" class="form-control form-control-sm" />
-              </div>
-              <div class="col-6 col-md-4">
-                <label class="form-label small">구역</label>
-                <input type="text" id="editDistrict" class="form-control form-control-sm" />
-              </div>
-              <div class="col-6 col-md-4">
-                <label class="form-label small">반</label>
-                <input type="text" id="editSubdistrict" class="form-control form-control-sm" />
-              </div>
-              <div class="col-6 col-md-6">
-                <label class="form-label small">직책</label>
-                <input type="text" id="editRole" class="form-control form-control-sm" placeholder="예: 구역장, 반장" />
-              </div>
-              <div class="col-12 col-md-6">
-                <label class="form-label small">이메일</label>
-                <input type="email" id="editEmail" class="form-control form-control-sm" />
-              </div>
-              <div class="col-12">
-                <label class="form-label small">주소</label>
-                <input type="text" id="editAddress" class="form-control form-control-sm" />
-              </div>
-              <div class="col-12">
-                <label class="form-label small">참고</label>
-                <input type="text" id="editNote" class="form-control form-control-sm" />
-              </div>
+              <div class="col-6 col-md-3"><label class="form-label small">PID</label><input type="text" id="editPid" class="form-control form-control-sm" readonly /></div>
+              <div class="col-6 col-md-3"><label class="form-label small">FID</label><input type="text" id="editFid" class="form-control form-control-sm" /></div>
+              <div class="col-6 col-md-3"><label class="form-label small">이름 *</label><input type="text" id="editName" class="form-control form-control-sm" required /></div>
+              <div class="col-6 col-md-3"><label class="form-label small">세례명</label><input type="text" id="editBaptism" class="form-control form-control-sm" /></div>
+              <div class="col-6 col-md-4"><label class="form-label small">전화번호</label><input type="text" id="editPhone" class="form-control form-control-sm" /></div>
+              <div class="col-6 col-md-4"><label class="form-label small">구역</label><input type="text" id="editDistrict" class="form-control form-control-sm" /></div>
+              <div class="col-6 col-md-4"><label class="form-label small">반</label><input type="text" id="editSubdistrict" class="form-control form-control-sm" /></div>
+              <div class="col-6 col-md-6"><label class="form-label small">직책</label><input type="text" id="editRole" class="form-control form-control-sm" /></div>
+              <div class="col-12 col-md-6"><label class="form-label small">이메일</label><input type="email" id="editEmail" class="form-control form-control-sm" /></div>
+              <div class="col-12"><label class="form-label small">주소</label><input type="text" id="editAddress" class="form-control form-control-sm" /></div>
+              <div class="col-12"><label class="form-label small">참고</label><input type="text" id="editNote" class="form-control form-control-sm" /></div>
             </div>
           </div>
           <div class="modal-footer">
@@ -262,7 +151,6 @@
     </div>
   </div>
 
-  <!-- 프로젝트 생성/수정 모달 -->
   <div class="modal fade" id="projectModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
       <div class="modal-content">
@@ -272,14 +160,8 @@
         </div>
         <form id="projectForm">
           <div class="modal-body">
-            <div class="mb-2">
-              <label class="form-label small">프로젝트 ID (비우면 신규 생성)</label>
-              <input type="text" id="prjId" class="form-control form-control-sm" />
-            </div>
-            <div class="mb-2">
-              <label class="form-label small">프로젝트명 *</label>
-              <input type="text" id="prjName" class="form-control form-control-sm" required />
-            </div>
+            <div class="mb-2"><label class="form-label small">프로젝트 ID (비우면 신규 생성)</label><input type="text" id="prjId" class="form-control form-control-sm" /></div>
+            <div class="mb-2"><label class="form-label small">프로젝트명 *</label><input type="text" id="prjName" class="form-control form-control-sm" required /></div>
             <div class="mb-2">
               <label class="form-label small">지급 단위</label>
               <select id="prjDistributionMode" class="form-select form-select-sm" onchange="syncProjectQtyByMode()">
@@ -290,25 +172,17 @@
             <div class="row g-2 mb-2">
               <div class="col-6">
                 <label class="form-label small">상태</label>
-                <select id="prjStatus" class="form-select form-select-sm">
-                  <option value="진행중">진행중</option>
-                  <option value="종료">종료</option>
-                </select>
+                <select id="prjStatus" class="form-select form-select-sm"><option value="진행중">진행중</option><option value="종료">종료</option></select>
               </div>
               <div class="col-6">
                 <label class="form-label small" id="prjQtyLabel">지급 수량</label>
                 <input type="number" id="prjQty" class="form-control form-control-sm" value="1" min="1" />
               </div>
             </div>
-            <div class="mb-2">
-              <label class="form-label small">설명</label>
-              <input type="text" id="prjDesc" class="form-control form-control-sm" />
-            </div>
+            <div class="mb-2"><label class="form-label small">설명</label><input type="text" id="prjDesc" class="form-control form-control-sm" /></div>
             <div class="form-check">
               <input class="form-check-input" type="checkbox" id="prjInitAll" checked />
-              <label class="form-check-label small" for="prjInitAll">
-                저장 시 전체 재적 신자 '미수령' 초기 세팅
-              </label>
+              <label class="form-check-label small" for="prjInitAll">저장 시 전체 재적 신자 '미수령' 초기 세팅</label>
             </div>
           </div>
           <div class="modal-footer">
@@ -320,38 +194,24 @@
     </div>
   </div>
 
-  <!-- 삭제 확인 모달 (오입력 행 완전 삭제) -->
   <div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header bg-danger-subtle">
-          <h5 class="modal-title text-danger fw-bold">
-            <i class="bi bi-exclamation-triangle-fill me-1"></i>신자 완전 삭제 확인
-          </h5>
+          <h5 class="modal-title text-danger fw-bold">신자 완전 삭제 확인</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body small">
-          <p class="mb-2">실수로 입력된 신자 행을 Google 시트에서 <strong>완전히 삭제</strong>합니다. 이 작업은 되돌릴 수 없습니다.</p>
+          <p class="mb-2">실수로 입력된 신자 행을 Google 시트에서 <strong>완전히 삭제</strong>합니다.</p>
           <ul class="list-group mb-0">
-            <li class="list-group-item d-flex justify-content-between">
-              <span class="text-muted">PID</span>
-              <strong id="delPidText">-</strong>
-            </li>
-            <li class="list-group-item d-flex justify-content-between">
-              <span class="text-muted">이름 / 세례명</span>
-              <strong id="delNameText">-</strong>
-            </li>
-            <li class="list-group-item d-flex justify-content-between">
-              <span class="text-muted">세대(FID)</span>
-              <strong id="delFidText">-</strong>
-            </li>
+            <li class="list-group-item d-flex justify-content-between"><span class="text-muted">PID</span><strong id="delPidText">-</strong></li>
+            <li class="list-group-item d-flex justify-content-between"><span class="text-muted">이름 / 세례명</span><strong id="delNameText">-</strong></li>
+            <li class="list-group-item d-flex justify-content-between"><span class="text-muted">세대(FID)</span><strong id="delFidText">-</strong></li>
           </ul>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">취소</button>
-          <button type="button" id="confirmDeleteBtn" class="btn btn-danger btn-sm">
-            <i class="bi bi-trash me-1"></i>확인 후 삭제
-          </button>
+          <button type="button" id="confirmDeleteBtn" class="btn btn-danger btn-sm">확인 후 삭제</button>
         </div>
       </div>
     </div>
@@ -362,28 +222,21 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="./api.js"></script>
   <script>
-    let adminAuth = null;
     let members = [];
     let projects = [];
     let logsByProject = {};
     let currentProjectId = '';
     let pendingDeleteMember = null;
-
     let memberModalInstance = null;
     let projectModalInstance = null;
     let deleteModalInstance = null;
 
     function ensureAdminAuth() {
       const raw = sessionStorage.getItem('parish_admin_auth');
-      if (!raw) {
-        window.location.replace('./admin.html?next=admin-roster.html');
-        return null;
-      }
+      if (!raw) return window.location.replace('./admin.html?next=admin-roster.html'), null;
       try {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.user === 'admin' && parsed.password === 'hkmccsg') {
-          return parsed;
-        }
+        if (parsed && parsed.user === 'admin' && parsed.password === 'hkmccsg') return parsed;
       } catch (_) {}
       sessionStorage.removeItem('parish_admin_auth');
       window.location.replace('./admin.html?next=admin-roster.html');
@@ -393,6 +246,12 @@
     function logoutAdmin() {
       sessionStorage.removeItem('parish_admin_auth');
       window.location.replace('./admin.html');
+    }
+
+    function formatLocalDateTime() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
     function showToast(message, variant = 'dark') {
@@ -405,67 +264,39 @@
     }
 
     function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    function normalizeDigits(str) {
-      return String(str ?? '').replace(/\D/g, '');
-    }
-
-    function isDeleted(member) {
-      return String(member['참고'] || '').includes('[말소/전출 처리]');
-    }
-
-    function getMemberPhone(member) {
-      return String(member.phone || member['전화번호'] || member['연락처'] || '').trim();
-    }
-
-    function getHouseholdKey(member) {
-      const fid = String(member.FID || '').trim();
-      const pid = String(member.PID || '').trim();
-      return fid || `__PID_${pid}`;
-    }
-
-    function getCurrentProject() {
-      return projects.find((p) => p.projectId === currentProjectId) || null;
-    }
+    function normalizeDigits(str) { return String(str ?? '').replace(/\D/g, ''); }
+    function isDeleted(member) { return String(member['참고'] || '').includes('[말소/전출 처리]'); }
+    function getMemberPhone(member) { return String(member.phone || member['전화번호'] || member['연락처'] || '').trim(); }
+    function getHouseholdKey(member) { return String(member.FID || '').trim() || `__PID_${String(member.PID || '').trim()}`; }
+    function getCurrentProject() { return projects.find((p) => p.projectId === currentProjectId) || null; }
 
     function getProjectMode(prj) {
       if (!prj) return 'household';
-      if (prj.distributionMode === 'individual' || prj.distributionMode === 'household') {
-        return prj.distributionMode;
-      }
+      if (prj.distributionMode === 'individual' || prj.distributionMode === 'household') return prj.distributionMode;
       const perPerson = Number(prj.perPersonQty) || 0;
       const perHousehold = Number(prj.perHouseholdQty) || 0;
       return perPerson > 0 && perHousehold === 0 ? 'individual' : 'household';
     }
 
     function buildHouseholdReceiverMap(memberList, logsMap) {
-      const lockedByHousehold = {};
+      const map = {};
       memberList.forEach((m) => {
         const pid = String(m.PID || '').trim();
         const rec = logsMap[pid];
         if (rec && rec.status === '완료') {
           const key = getHouseholdKey(m);
-          if (!lockedByHousehold[key]) {
-            lockedByHousehold[key] = {
-              pid,
-              name: String(m['이름'] || pid).trim()
-            };
-          }
+          if (!map[key]) map[key] = { pid, name: String(m['이름'] || pid).trim() };
         }
       });
-      return lockedByHousehold;
+      return map;
     }
 
     async function loadAllData(showMessage = false) {
       const auth = ensureAdminAuth();
       if (!auth) return;
-      adminAuth = auth;
       document.getElementById('adminSessionBadge').textContent = `${auth.user} (인증됨)`;
 
       try {
@@ -473,11 +304,9 @@
           window.ParishApi.getMembers(),
           window.ParishApi.getGiftProjectData()
         ]);
-
         members = Array.isArray(memberList) ? memberList : [];
         projects = Array.isArray(giftData && giftData.projects) ? giftData.projects : [];
         logsByProject = (giftData && giftData.logsByProject) || {};
-
         renderProjectSelect();
         populateDistrictFilters();
         renderTable();
@@ -495,29 +324,20 @@
         document.getElementById('projectMeta').textContent = '새 프로젝트를 생성해 주세요.';
         return;
       }
-
       if (!currentProjectId || !projects.some((p) => p.projectId === currentProjectId)) {
-        const active = projects.find((p) => p.status === '진행중') || projects[0];
-        currentProjectId = active.projectId;
+        currentProjectId = (projects.find((p) => p.status === '진행중') || projects[0]).projectId;
       }
-
       sel.innerHTML = projects.map((p) => {
         const modeLabel = getProjectMode(p) === 'household' ? '가정당 1개' : '개인당';
-        return `<option value="${escapeHtml(p.projectId)}" ${p.projectId === currentProjectId ? 'selected' : ''}>
-          ${escapeHtml(p.projectName)} · ${modeLabel} (${escapeHtml(p.status)})
-        </option>`;
+        return `<option value="${escapeHtml(p.projectId)}" ${p.projectId === currentProjectId ? 'selected' : ''}>${escapeHtml(p.projectName)} · ${modeLabel} (${escapeHtml(p.status)})</option>`;
       }).join('');
-
       updateProjectMeta();
     }
 
     function updateProjectMeta() {
       const prj = getCurrentProject();
       const meta = document.getElementById('projectMeta');
-      if (!prj) {
-        meta.textContent = '';
-        return;
-      }
+      if (!prj) return (meta.textContent = '');
       const mode = getProjectMode(prj);
       const qtyText = mode === 'household' ? '가정당 1개 고정' : `개인당 ${Number(prj.perPersonQty) || 1}개`;
       meta.textContent = `ID: ${prj.projectId} · ${qtyText} · ${prj.description || '설명 없음'}`;
@@ -538,11 +358,8 @@
       const districts = [...new Set(members.map((m) => String(m['구역'] || '').trim()).filter(Boolean))].sort();
       const subs = [...new Set(members.map((m) => String(m['반'] || '').trim()).filter(Boolean))].sort();
 
-      distSel.innerHTML = '<option value="">전체 구역</option>' +
-        districts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}구역</option>`).join('');
-      subSel.innerHTML = '<option value="">전체 반</option>' +
-        subs.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}반</option>`).join('');
-
+      distSel.innerHTML = '<option value="">전체 구역</option>' + districts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}구역</option>`).join('');
+      subSel.innerHTML = '<option value="">전체 반</option>' + subs.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}반</option>`).join('');
       if (districts.includes(prevDist)) distSel.value = prevDist;
       if (subs.includes(prevSub)) subSel.value = prevSub;
     }
@@ -555,27 +372,24 @@
       const giftFilter = document.getElementById('giftFilter').value;
       const includeDeleted = document.getElementById('includeDeletedCheck').checked;
       const logsMap = logsByProject[currentProjectId] || {};
-      const prj = getCurrentProject();
-      const mode = getProjectMode(prj);
+      const mode = getProjectMode(getCurrentProject());
       const lockedByHousehold = buildHouseholdReceiverMap(members, logsMap);
 
       return members.filter((m) => {
         const deleted = isDeleted(m);
         if (!includeDeleted && deleted) return false;
-
         if (dist && String(m['구역'] || '').trim() !== dist) return false;
         if (sub && String(m['반'] || '').trim() !== sub) return false;
 
         const pid = String(m.PID || '').trim();
         const rec = logsMap[pid] || {};
         const locker = lockedByHousehold[getHouseholdKey(m)];
-        const isLockedBySibling = mode === 'household' && locker && locker.pid !== pid;
+        const isLockedBySibling = mode === 'household' && !rec.status && locker && locker.pid !== pid ? false : (mode === 'household' && rec.status !== '완료' && locker && locker.pid !== pid);
         const status = rec.status === '완료' ? '완료' : (isLockedBySibling ? '가족완료' : '미수령');
 
-        if (giftFilter === '완료' && status !== '완료' && status !== '가족완료') return false;
-        if (giftFilter === '미수령' && status !== '미수령') return false;
-
+        if (giftFilter && status !== giftFilter) return false;
         if (!q) return true;
+
         const phone = getMemberPhone(m);
         return (
           pid.toLowerCase().includes(q) ||
@@ -596,19 +410,16 @@
       const logsMap = logsByProject[currentProjectId] || {};
       const lockedByHousehold = buildHouseholdReceiverMap(members, logsMap);
       const activeTotal = members.filter((m) => !isDeleted(m)).length;
-
       const fids = new Set(filtered.map((m) => String(m.FID || '').trim()).filter(Boolean));
+
       let receivedCount = 0;
       let totalQty = 0;
 
       if (mode === 'household') {
         const doneHouseholds = new Set();
         filtered.forEach((m) => {
-          const pid = String(m.PID || '').trim();
-          const rec = logsMap[pid];
-          if (rec && rec.status === '완료') {
-            doneHouseholds.add(getHouseholdKey(m));
-          }
+          const rec = logsMap[String(m.PID || '').trim()];
+          if (rec && rec.status === '완료') doneHouseholds.add(getHouseholdKey(m));
         });
         receivedCount = doneHouseholds.size;
         totalQty = doneHouseholds.size;
@@ -628,7 +439,6 @@
 
       document.getElementById('statMembers').textContent = `${filtered.length} / ${activeTotal}`;
       document.getElementById('statHouseholds').textContent = `${fids.size} 세대`;
-      document.getElementById('statHouseholdDetail').textContent = '표시 대상 기준 고유 FID';
       document.getElementById('statQty').textContent = `총 수량 ${totalQty}`;
 
       const tbody = document.getElementById('rosterTbody');
@@ -647,36 +457,14 @@
         const isDone = rec.status === '완료';
         const locker = lockedByHousehold[getHouseholdKey(m)];
         const isLockedBySibling = mode === 'household' && !isDone && locker && locker.pid !== pid;
-        const qty = mode === 'household'
-          ? (isDone ? 1 : 0)
-          : (isDone ? Math.max(1, Number(rec.quantity) || Number(prj && prj.perPersonQty) || 1) : 0);
+        const qty = mode === 'household' ? (isDone ? 1 : 0) : (isDone ? Math.max(1, Number(rec.quantity) || Number(prj && prj.perPersonQty) || 1) : 0);
         const deleted = isDeleted(m);
 
-        let giftBtnHtml = '';
-        if (isDone) {
-          giftBtnHtml = `
-            <button type="button" class="btn btn-sm btn-success" onclick="toggleGift('${escapeHtml(pid)}')">
-              수령완료 (${qty})
-            </button>
-          `;
-        } else if (isLockedBySibling) {
-          giftBtnHtml = `
-            <button
-              type="button"
-              class="btn btn-sm btn-outline-secondary"
-              disabled
-              title="같은 가정(${escapeHtml(locker.name)})이 이미 수령했습니다."
-            >
-              가족 수령됨
-            </button>
-          `;
-        } else {
-          giftBtnHtml = `
-            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleGift('${escapeHtml(pid)}')">
-              미수령
-            </button>
-          `;
-        }
+        const giftBtnHtml = isDone
+          ? `<button type="button" class="btn btn-sm btn-success" onclick="toggleGift('${escapeHtml(pid)}')">수령완료 (${qty})</button>`
+          : (isLockedBySibling
+            ? `<button type="button" class="btn btn-sm btn-outline-secondary" disabled title="같은 가정(${escapeHtml(locker.name)})이 이미 수령했습니다.">가족 수령됨</button>`
+            : `<button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleGift('${escapeHtml(pid)}')">미수령</button>`);
 
         return `
           <tr class="${deleted ? 'deleted-row' : ''}">
@@ -690,20 +478,12 @@
             <td class="text-nowrap">${escapeHtml(m['직책'] || '-')}</td>
             <td>${giftBtnHtml}</td>
             <td>${qty}</td>
-            <td class="text-truncate" style="max-width: 180px;" title="${escapeHtml(m['참고'] || '')}">
-              ${escapeHtml(m['참고'] || '-')}
-            </td>
+            <td class="text-truncate" style="max-width: 180px;" title="${escapeHtml(m['참고'] || '')}">${escapeHtml(m['참고'] || '-')}</td>
             <td class="text-end text-nowrap">
               <div class="btn-group btn-group-sm">
                 <button type="button" class="btn btn-outline-primary" onclick="openEditModal('${escapeHtml(pid)}')">수정</button>
                 ${!deleted ? `<button type="button" class="btn btn-outline-warning" onclick="softDeleteMember('${escapeHtml(pid)}', '${escapeHtml(name)}')">말소</button>` : ''}
-                <button
-                  type="button"
-                  class="btn btn-outline-danger"
-                  onclick="openDeleteConfirm('${escapeHtml(pid)}', '${escapeHtml(name)}', '${escapeHtml(baptism)}', '${escapeHtml(fid)}')"
-                >
-                  삭제
-                </button>
+                <button type="button" class="btn btn-outline-danger" onclick="openDeleteConfirm('${escapeHtml(pid)}', '${escapeHtml(name)}', '${escapeHtml(baptism)}', '${escapeHtml(fid)}')">삭제</button>
               </div>
             </td>
           </tr>
@@ -712,17 +492,12 @@
     }
 
     async function toggleGift(pid) {
-      if (!currentProjectId) {
-        showToast('먼저 선물 프로젝트를 선택해 주세요.', 'warning');
-        return;
-      }
+      if (!currentProjectId) return showToast('먼저 선물 프로젝트를 선택해 주세요.', 'warning');
       const prj = getCurrentProject();
       const mode = getProjectMode(prj);
       const current = (logsByProject[currentProjectId] && logsByProject[currentProjectId][pid]) || {};
       const nextStatus = current.status === '완료' ? '미수령' : '완료';
-      const nextQty = nextStatus === '완료'
-        ? (mode === 'household' ? 1 : Math.max(1, Number(prj && prj.perPersonQty) || 1))
-        : 0;
+      const nextQty = nextStatus === '완료' ? (mode === 'household' ? 1 : Math.max(1, Number(prj && prj.perPersonQty) || 1)) : 0;
 
       try {
         const res = await window.ParishApi.saveGiftRecord({
@@ -730,7 +505,7 @@
           PID: pid,
           status: nextStatus,
           quantity: nextQty,
-          receivedAt: nextStatus === '완료' ? new Date().toISOString().slice(0, 16).replace('T', ' ') : '',
+          receivedAt: nextStatus === '완료' ? formatLocalDateTime() : '',
           note: mode === 'household' ? '대시보드 토글 (가정당 1개)' : '대시보드 토글 (개인당)'
         });
         if (!res || res.success === false) throw new Error(res && res.message);
@@ -762,12 +537,14 @@
 
     document.getElementById('memberEditForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const phone = document.getElementById('editPhone').value.trim();
       const payload = {
         PID: document.getElementById('editPid').value.trim(),
         FID: document.getElementById('editFid').value.trim(),
         '이름': document.getElementById('editName').value.trim(),
         '세례명': document.getElementById('editBaptism').value.trim(),
-        phone: document.getElementById('editPhone').value.trim(),
+        phone: phone,
+        '전화번호': phone,
         '구역': document.getElementById('editDistrict').value.trim(),
         '반': document.getElementById('editSubdistrict').value.trim(),
         '직책': document.getElementById('editRole').value.trim(),
@@ -775,7 +552,6 @@
         address: document.getElementById('editAddress').value.trim(),
         '참고': document.getElementById('editNote').value.trim()
       };
-
       try {
         const res = await window.ParishApi.updateMember(payload);
         if (!res || res.success === false) throw new Error(res && res.message);
@@ -810,7 +586,6 @@
     document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
       const auth = ensureAdminAuth();
       if (!auth || !pendingDeleteMember) return;
-
       const btn = document.getElementById('confirmDeleteBtn');
       btn.disabled = true;
       try {
@@ -853,9 +628,7 @@
       document.getElementById('prjName').value = prj ? prj.projectName : '';
       document.getElementById('prjDistributionMode').value = mode;
       document.getElementById('prjStatus').value = prj ? prj.status : '진행중';
-      document.getElementById('prjQty').value = mode === 'household'
-        ? 1
-        : Math.max(1, Number(prj && prj.perPersonQty) || 1);
+      document.getElementById('prjQty').value = mode === 'household' ? 1 : Math.max(1, Number(prj && prj.perPersonQty) || 1);
       document.getElementById('prjDesc').value = prj ? (prj.description || '') : '';
       document.getElementById('prjInitAll').checked = !prj;
       syncProjectQtyByMode();
