@@ -82,7 +82,9 @@
 
           <div class="col-12 col-md-6">
             <label for="district" class="form-label small fw-semibold">구역</label>
-            <input type="text" id="district" class="form-control" placeholder="예: 1" />
+            <select id="district" class="form-select">
+              <option value="">없음</option>
+            </select>
           </div>
           <div class="col-12 col-md-6">
             <label for="subdistrict" class="form-label small fw-semibold">반</label>
@@ -205,6 +207,45 @@
       return String(str ?? '').replace(/\D/g, '');
     }
 
+    function compareDistricts(a, b) {
+      const numA = Number(a);
+      const numB = Number(b);
+      const bothNumeric = !Number.isNaN(numA) && !Number.isNaN(numB) && a !== '' && b !== '';
+      if (bothNumeric) return numA - numB;
+      return String(a).localeCompare(String(b), 'ko');
+    }
+
+    function populateDistrictDropdown(memberList, preferredValue) {
+      const select = document.getElementById('district');
+      const currentValue = preferredValue !== undefined ? String(preferredValue).trim() : select.value;
+      const districts = [
+        ...new Set(
+          (memberList || [])
+            .map((m) => String((m && m['구역']) || '').trim())
+            .filter(Boolean)
+        )
+      ].sort(compareDistricts);
+
+      if (currentValue && !districts.includes(currentValue)) {
+        districts.push(currentValue);
+        districts.sort(compareDistricts);
+      }
+
+      const options = ['<option value="">없음</option>'].concat(
+        districts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`)
+      );
+      select.innerHTML = options.join('');
+      select.value = currentValue && districts.includes(currentValue) ? currentValue : '';
+    }
+
+    async function ensureMembersLoaded() {
+      if (cachedMembers.length > 0) return cachedMembers;
+      const res = await window.ParishApi.getMembers();
+      cachedMembers = Array.isArray(res) ? res : [];
+      populateDistrictDropdown(cachedMembers);
+      return cachedMembers;
+    }
+
     async function toggleFidSearch() {
       const panel = document.getElementById('fidSearchPanel');
       const willOpen = panel.classList.contains('d-none');
@@ -214,7 +255,7 @@
         const resultsEl = document.getElementById('fidSearchResults');
         resultsEl.innerHTML = '<div class="list-group-item text-muted">교적 데이터를 불러오는 중...</div>';
         try {
-          cachedMembers = await window.ParishApi.getMembers();
+          await ensureMembersLoaded();
           renderFidSearchResults();
         } catch (err) {
           resultsEl.innerHTML = `<div class="list-group-item text-danger">${escapeHtml(err.message)}</div>`;
@@ -275,7 +316,10 @@
         return;
       }
       document.getElementById('fidInput').value = fid;
-      if (m['구역'] && !document.getElementById('district').value) document.getElementById('district').value = m['구역'];
+      const distVal = String(m['구역'] || '').trim();
+      if (distVal && !document.getElementById('district').value) {
+        populateDistrictDropdown(cachedMembers, distVal);
+      }
       if (m['반'] && !document.getElementById('subdistrict').value) document.getElementById('subdistrict').value = m['반'];
       if (m.address && !document.getElementById('address').value) document.getElementById('address').value = m.address;
       if (m.city && !document.getElementById('city').value) document.getElementById('city').value = m.city;
@@ -373,11 +417,13 @@
 
     function resetAllForm() {
       document.getElementById('registerForm').reset();
+      document.getElementById('district').value = '';
       document.getElementById('companionList').innerHTML = '';
       document.getElementById('fidSearchPanel').classList.add('d-none');
       cachedMembers = [];
       filteredFidCandidates = [];
       hideAlert();
+      ensureMembersLoaded().catch(() => {});
     }
 
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
@@ -408,12 +454,18 @@
         cachedMembers = [];
         filteredFidCandidates = [];
         document.getElementById('registerForm').reset();
+        document.getElementById('district').value = '';
         document.getElementById('companionList').innerHTML = '';
+        ensureMembersLoaded().catch(() => {});
       } catch (err) {
         showAlert('danger', err.message || '등록 중 오류가 발생했습니다.');
       } finally {
         submitBtn.disabled = false;
       }
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      ensureMembersLoaded().catch(() => {});
     });
   </script>
 </body>
