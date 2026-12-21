@@ -2,7 +2,7 @@
   'use strict';
 
   // 실제 배포된 Google Apps Script 웹 앱(/exec) URL로 교체하세요.
-  const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbyFy7PWYujNyH5sS1TpjxyRH9x7jIiFbrnKMJ5-MXZQwt2bSrRFvDN0SgYmf4eBNBvp/exec';
+  const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbxynLAZgIak4ww_Ju1nv56X496nB3PwdyL7ZCDuTogmpIa4-DOPw5tkA340ItoOWD-5/exec';
   const JSONP_TIMEOUT_MS = 15000;
 
   function ensureConfigured() {
