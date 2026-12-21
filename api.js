@@ -23,6 +23,17 @@
     return url.toString();
   }
 
+  function normalizeMemberPayload(member) {
+    if (!member || typeof member !== 'object') return {};
+    const rawPhone = String(
+      member.phone || member['전화번호'] || member['연락처'] || member['휴대폰'] || ''
+    ).trim();
+    return Object.assign({}, member, {
+      phone: rawPhone,
+      '전화번호': rawPhone
+    });
+  }
+
   function jsonpRequest(params) {
     return new Promise((resolve, reject) => {
       let script = null;
@@ -62,7 +73,7 @@
           if (settled) return;
           settled = true;
           cleanup();
-          reject(new Error('Apps Script JSONP 호출에 실패했습니다.'));
+          reject(new Error('Apps Script JSONP 호출에 실패했습니다. 배포 권한(모든 사용자)을 확인해 주세요.'));
         };
 
         timer = setTimeout(() => {
@@ -87,7 +98,7 @@
 
     const response = await fetch(API_BASE_URL, {
       method: 'POST',
-      // Apps Script 웹 앱 CORS/프리플라이트 회피를 위해 text/plain 사용
+      redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: action,
@@ -96,11 +107,21 @@
     });
 
     const rawText = await response.text();
+    const trimmed = rawText.trim();
+
+    if (!trimmed) {
+      throw new Error(`서버 응답이 비어 있습니다 (HTTP ${response.status}). Apps Script 새 배포 여부를 확인해 주세요.`);
+    }
+
+    if (trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html')) {
+      throw new Error('Apps Script가 JSON 대신 HTML 페이지를 반환했습니다. 웹 앱 액세스 권한을 "모든 사용자"로 설정했는지 확인해 주세요.');
+    }
+
     let parsed = null;
     try {
-      parsed = JSON.parse(rawText);
+      parsed = JSON.parse(trimmed);
     } catch (_) {
-      throw new Error('서버 응답을 JSON으로 파싱할 수 없습니다: ' + rawText.slice(0, 200));
+      throw new Error('서버 응답을 JSON으로 파싱할 수 없습니다: ' + trimmed.slice(0, 200));
     }
 
     if (!response.ok) {
@@ -111,7 +132,6 @@
   }
 
   const ParishApi = {
-    // 신자 목록 조회 (JSONP -> 배열 반환)
     getMembers: async () => {
       const res = await jsonpRequest({ action: 'list' });
       if (Array.isArray(res)) return res;
@@ -121,30 +141,32 @@
       return Array.isArray(res && res.data) ? res.data : [];
     },
 
-    // 선물 프로젝트 및 수령기록 조회
     getGiftProjectData: () => jsonpRequest({ action: 'projects' }),
 
-    // 구역장·반장 스코프 명단 조회
     getScopedRosterForLeader: (payload) =>
       jsonpRequest({
         action: 'leaderRoster',
         phone: payload && payload.phone ? String(payload.phone).trim() : ''
       }),
 
-    // 관리자 포털: 구역장·반장 직분 리스트 조회
     getLeaderAssignments: () => jsonpRequest({ action: 'leaderAssignments' }),
 
-    // 관리자 포털: 구역장·반장 임명/수정/해제 저장
     saveLeaderAssignments: (payload) => postApi('saveLeaderAssignments', payload),
 
-    // 신자 CRUD 및 세대(FID) 일괄 등록
-    addMember: (payload) => postApi('addMember', payload),
-    addHouseholdMembers: (payload) => postApi('addHouseholdMembers', payload),
-    updateMember: (payload) => postApi('updateMember', payload),
+    addMember: (payload) => postApi('addMember', normalizeMemberPayload(payload)),
+
+    addHouseholdMembers: (payload) =>
+      postApi('addHouseholdMembers', {
+        primary: normalizeMemberPayload(payload && payload.primary),
+        companions: Array.isArray(payload && payload.companions)
+          ? payload.companions.map(normalizeMemberPayload)
+          : []
+      }),
+
+    updateMember: (payload) => postApi('updateMember', normalizeMemberPayload(payload)),
     deleteMember: (payload) => postApi('deleteMember', payload),
     hardDeleteMember: (payload) => postApi('hardDeleteMember', payload),
 
-    // 선물 프로젝트 및 수령기록 쓰기
     saveGiftProject: (payload) => postApi('saveGiftProject', payload),
     initProjectMembers: (projectId) => postApi('initProjectMembers', { projectId: projectId }),
     saveGiftRecord: (payload) => postApi('saveGiftRecord', payload),
