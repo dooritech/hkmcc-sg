@@ -143,10 +143,12 @@
 
     getGiftProjectData: () => jsonpRequest({ action: 'projects' }),
 
+    // 구역장·반장 스코프 명단 조회 (프로젝트 선택 지원)
     getScopedRosterForLeader: (payload) =>
       jsonpRequest({
         action: 'leaderRoster',
-        phone: payload && payload.phone ? String(payload.phone).trim() : ''
+        phone: payload && payload.phone ? String(payload.phone).trim() : '',
+        projectId: payload && payload.projectId ? String(payload.projectId).trim() : ''
       }),
 
     getLeaderAssignments: () => jsonpRequest({ action: 'leaderAssignments' }),
