@@ -3,32 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>본당 신자 등록</title>
+  <title>본당 신자 등록 (Firebase)</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
   <style>
-    body {
-      background: #f4f6f9;
-      color: #1f2937;
-    }
-    .page-shell {
-      max-width: 920px;
-    }
-    .card {
-      border: 0;
-      border-radius: 16px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-    }
-    .companion-row {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 14px;
-    }
-    .search-results {
-      max-height: 220px;
-      overflow-y: auto;
-    }
+    body { background: #f4f6f9; color: #1f2937; }
+    .page-shell { max-width: 920px; }
+    .card { border: 0; border-radius: 16px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); }
+    .companion-row { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; }
+    .search-results { max-height: 220px; overflow-y: auto; }
   </style>
 </head>
 <body>
@@ -39,12 +22,8 @@
         <p class="text-muted small mb-0">대표 신자와 동반가족을 동일 세대(FID)로 묶어 한 번에 등록합니다.</p>
       </div>
       <div class="d-flex gap-2">
-        <a href="./index.html" class="btn btn-outline-secondary btn-sm">
-          <i class="bi bi-house me-1"></i>시작화면
-        </a>
-        <a href="./admin-roster.html" class="btn btn-outline-dark btn-sm">
-          <i class="bi bi-table me-1"></i>교적 대시보드
-        </a>
+        <a href="./index.html" class="btn btn-outline-secondary btn-sm"><i class="bi bi-house me-1"></i>시작화면</a>
+        <a href="./admin-roster.html" class="btn btn-outline-dark btn-sm"><i class="bi bi-table me-1"></i>교적 대시보드</a>
       </div>
     </div>
 
@@ -67,7 +46,7 @@
             <input type="text" id="baptismName" class="form-control" placeholder="요한" />
           </div>
           <div class="col-12 col-md-4">
-            <label for="phone" class="form-label small fw-semibold">전화번호 (phone)</label>
+            <label for="phone" class="form-label small fw-semibold">전화번호</label>
             <input type="tel" id="phone" class="form-control" placeholder="010-1234-5678 또는 408-555-0199" />
           </div>
 
@@ -93,7 +72,7 @@
 
           <div class="col-12">
             <label for="address" class="form-label small fw-semibold">주소</label>
-            <input type="text" id="address" class="form-control" placeholder="도로명 또는 지번 주소" />
+            <input type="text" id="address" class="form-control" />
           </div>
           <div class="col-6 col-md-4">
             <label for="city" class="form-label small fw-semibold">도시 (City)</label>
@@ -116,32 +95,22 @@
             <label for="fidInput" class="form-label small fw-semibold">세대 ID (FID)</label>
             <div class="input-group">
               <input type="text" id="fidInput" class="form-control" placeholder="비워두면 자동 채번" />
-              <button type="button" class="btn btn-outline-secondary" onclick="toggleFidSearch()">
-                기존 세대 검색
-              </button>
+              <button type="button" id="toggleFidBtn" class="btn btn-outline-secondary">기존 세대 검색</button>
             </div>
           </div>
           <div class="col-12 col-md-6">
             <label for="note" class="form-label small fw-semibold">참고</label>
-            <input type="text" id="note" class="form-control" placeholder="비고 또는 가족 관계 메모" />
+            <input type="text" id="note" class="form-control" />
           </div>
         </div>
 
         <div id="fidSearchPanel" class="border rounded-3 p-3 bg-light mt-3 d-none">
           <div class="row g-2 align-items-center mb-2">
             <div class="col">
-              <input
-                type="text"
-                id="fidSearchQuery"
-                class="form-control form-control-sm"
-                placeholder="기존 신자 이름·세례명·FID·전화번호로 검색"
-                oninput="renderFidSearchResults()"
-              />
+              <input type="text" id="fidSearchQuery" class="form-control form-control-sm" placeholder="기존 신자 이름·세례명·FID·전화번호로 검색" />
             </div>
             <div class="col-auto">
-              <button type="button" class="btn btn-sm btn-outline-dark" onclick="clearFidSelection()">
-                선택 해제
-              </button>
+              <button type="button" id="clearFidBtn" class="btn btn-sm btn-outline-dark">선택 해제</button>
             </div>
           </div>
           <div id="fidSearchResults" class="list-group search-results small"></div>
@@ -155,31 +124,36 @@
             <small class="text-muted">주소·구역·반·세대(FID)는 대표 신자와 자동으로 묶입니다.</small>
           </div>
           <div class="d-flex gap-2">
-            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="copyPrimaryPhoneToCompanions()">
-              <i class="bi bi-telephone me-1"></i>대표번호 복사
-            </button>
-            <button type="button" class="btn btn-outline-primary btn-sm" onclick="addCompanionRow()">
-              <i class="bi bi-person-plus me-1"></i>가족 행 추가
-            </button>
+            <button type="button" id="copyPhoneBtn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-telephone me-1"></i>대표번호 복사</button>
+            <button type="button" id="addCompanionBtn" class="btn btn-outline-primary btn-sm"><i class="bi bi-person-plus me-1"></i>가족 행 추가</button>
           </div>
         </div>
 
         <div id="companionList" class="vstack gap-2 mb-4"></div>
 
         <div class="d-flex flex-wrap justify-content-end gap-2">
-          <button type="button" class="btn btn-outline-secondary" onclick="resetAllForm()">초기화</button>
-          <button type="submit" id="submitBtn" class="btn btn-primary px-4">
-            <i class="bi bi-check2-circle me-1"></i>등록 저장
-          </button>
+          <button type="button" id="resetBtn" class="btn btn-outline-secondary">초기화</button>
+          <button type="submit" id="submitBtn" class="btn btn-primary px-4"><i class="bi bi-check2-circle me-1"></i>등록 저장</button>
         </div>
       </form>
     </div>
   </div>
 
-  <script src="./api.js"></script>
-  <script>
+  <script type="module">
+    import { ParishApi } from './api.js';
+
     let cachedMembers = [];
     let filteredFidCandidates = [];
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function normalizeDigits(str) { return String(str ?? '').replace(/\D/g, ''); }
 
     function showAlert(type, message) {
       const box = document.getElementById('alertBox');
@@ -190,28 +164,13 @@
     }
 
     function hideAlert() {
-      const box = document.getElementById('alertBox');
-      box.className = 'alert d-none';
-      box.textContent = '';
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function normalizeDigits(str) {
-      return String(str ?? '').replace(/\D/g, '');
+      document.getElementById('alertBox').classList.add('d-none');
     }
 
     function compareDistricts(a, b) {
       const numA = Number(a);
       const numB = Number(b);
-      const bothNumeric = !Number.isNaN(numA) && !Number.isNaN(numB) && a !== '' && b !== '';
-      if (bothNumeric) return numA - numB;
+      if (!Number.isNaN(numA) && !Number.isNaN(numB) && a !== '' && b !== '') return numA - numB;
       return String(a).localeCompare(String(b), 'ko');
     }
 
@@ -231,38 +190,18 @@
         districts.sort(compareDistricts);
       }
 
-      const options = ['<option value="">없음</option>'].concat(
+      select.innerHTML = ['<option value="">없음</option>'].concat(
         districts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`)
-      );
-      select.innerHTML = options.join('');
+      ).join('');
       select.value = currentValue && districts.includes(currentValue) ? currentValue : '';
     }
 
     async function ensureMembersLoaded() {
       if (cachedMembers.length > 0) return cachedMembers;
-      const res = await window.ParishApi.getMembers();
+      const res = await ParishApi.getMembers();
       cachedMembers = Array.isArray(res) ? res : [];
       populateDistrictDropdown(cachedMembers);
       return cachedMembers;
-    }
-
-    async function toggleFidSearch() {
-      const panel = document.getElementById('fidSearchPanel');
-      const willOpen = panel.classList.contains('d-none');
-      panel.classList.toggle('d-none', !willOpen);
-
-      if (willOpen && cachedMembers.length === 0) {
-        const resultsEl = document.getElementById('fidSearchResults');
-        resultsEl.innerHTML = '<div class="list-group-item text-muted">교적 데이터를 불러오는 중...</div>';
-        try {
-          await ensureMembersLoaded();
-          renderFidSearchResults();
-        } catch (err) {
-          resultsEl.innerHTML = `<div class="list-group-item text-danger">${escapeHtml(err.message)}</div>`;
-        }
-      } else if (willOpen) {
-        renderFidSearchResults();
-      }
     }
 
     function renderFidSearchResults() {
@@ -272,13 +211,13 @@
 
       filteredFidCandidates = cachedMembers.filter((m) => {
         if (!q) return true;
-        const phone = String(m.phone || m['전화번호'] || '');
+        const phone = String(m.phone || '');
         return (
-          String(m.FID || '').toLowerCase().includes(q) ||
-          String(m['이름'] || '').toLowerCase().includes(q) ||
-          String(m['세례명'] || '').toLowerCase().includes(q) ||
-          phone.toLowerCase().includes(q) ||
-          (qDigits && normalizeDigits(phone).includes(qDigits))
+          String(m.FID || '').toLowerCase().includes(q)
+          || String(m['이름'] || '').toLowerCase().includes(q)
+          || String(m['세례명'] || '').toLowerCase().includes(q)
+          || phone.toLowerCase().includes(q)
+          || (qDigits && normalizeDigits(phone).includes(qDigits))
         );
       }).slice(0, 25);
 
@@ -288,49 +227,9 @@
       }
 
       resultsEl.innerHTML = filteredFidCandidates.map((m, idx) => {
-        const fid = String(m.FID || '').trim();
-        const label = `${m['이름'] || '-'} (${m['세례명'] || '-'}) · FID: ${fid || '없음'} · ${m['구역'] || '-'}구역 ${m['반'] || '-'}반`;
-        return `
-          <button
-            type="button"
-            class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
-            data-fid-idx="${idx}"
-          >
-            <span>${escapeHtml(label)}</span>
-            <span class="badge text-bg-primary">합가</span>
-          </button>
-        `;
+        const label = `${m['이름'] || '-'} (${m['세례명'] || '-'}) · FID: ${m.FID || '없음'} · ${m['구역'] || '-'}구역 ${m['반'] || '-'}반`;
+        return `<button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" data-fid-idx="${idx}"><span>${escapeHtml(label)}</span><span class="badge text-bg-primary">합가</span></button>`;
       }).join('');
-    }
-
-    document.getElementById('fidSearchResults').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-fid-idx]');
-      if (!btn) return;
-      const idx = Number(btn.getAttribute('data-fid-idx'));
-      const m = filteredFidCandidates[idx];
-      if (!m) return;
-
-      const fid = String(m.FID || '').trim();
-      if (!fid) {
-        showAlert('warning', '선택한 신자에 FID가 없습니다. 새 세대로 자동 채번됩니다.');
-        return;
-      }
-      document.getElementById('fidInput').value = fid;
-      const distVal = String(m['구역'] || '').trim();
-      if (distVal && !document.getElementById('district').value) {
-        populateDistrictDropdown(cachedMembers, distVal);
-      }
-      if (m['반'] && !document.getElementById('subdistrict').value) document.getElementById('subdistrict').value = m['반'];
-      if (m.address && !document.getElementById('address').value) document.getElementById('address').value = m.address;
-      if (m.city && !document.getElementById('city').value) document.getElementById('city').value = m.city;
-      if (m.zipcode && !document.getElementById('zipcode').value) document.getElementById('zipcode').value = m.zipcode;
-      document.getElementById('fidSearchPanel').classList.add('d-none');
-      showAlert('info', `기존 세대(${fid})에 합가하도록 설정되었습니다.`);
-    });
-
-    function clearFidSelection() {
-      document.getElementById('fidInput').value = '';
-      document.getElementById('fidSearchPanel').classList.add('d-none');
     }
 
     function addCompanionRow(prefill = {}) {
@@ -339,70 +238,84 @@
       row.className = 'companion-row';
       row.innerHTML = `
         <div class="row g-2 align-items-end">
-          <div class="col-6 col-md-3">
-            <label class="form-label small fw-semibold mb-1">이름</label>
-            <input type="text" class="form-control form-control-sm comp-name" value="${escapeHtml(prefill['이름'] || '')}" placeholder="동반가족 이름" />
-          </div>
-          <div class="col-6 col-md-2">
-            <label class="form-label small fw-semibold mb-1">세례명</label>
-            <input type="text" class="form-control form-control-sm comp-baptism" value="${escapeHtml(prefill['세례명'] || '')}" />
-          </div>
-          <div class="col-6 col-md-3">
-            <label class="form-label small fw-semibold mb-1">전화번호</label>
-            <input type="tel" class="form-control form-control-sm comp-phone" value="${escapeHtml(prefill.phone || '')}" />
-          </div>
-          <div class="col-6 col-md-2">
-            <label class="form-label small fw-semibold mb-1">구역참가</label>
-            <select class="form-select form-select-sm comp-att">
-              <option value="">미선택</option>
-              <option value="참가">참가</option>
-              <option value="미참가">미참가</option>
-            </select>
-          </div>
-          <div class="col-12 col-md-2">
-            <button type="button" class="btn btn-outline-danger btn-sm w-100" onclick="this.closest('.companion-row').remove()">
-              <i class="bi bi-trash me-1"></i>삭제
-            </button>
-          </div>
+          <div class="col-6 col-md-3"><label class="form-label small fw-semibold mb-1">이름</label><input type="text" class="form-control form-control-sm comp-name" value="${escapeHtml(prefill['이름'] || '')}" /></div>
+          <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">세례명</label><input type="text" class="form-control form-control-sm comp-baptism" value="${escapeHtml(prefill['세례명'] || '')}" /></div>
+          <div class="col-6 col-md-3"><label class="form-label small fw-semibold mb-1">전화번호</label><input type="tel" class="form-control form-control-sm comp-phone" value="${escapeHtml(prefill.phone || '')}" /></div>
+          <div class="col-6 col-md-2"><label class="form-label small fw-semibold mb-1">구역참가</label><select class="form-select form-select-sm comp-att"><option value="">미선택</option><option value="참가">참가</option><option value="미참가">미참가</option></select></div>
+          <div class="col-12 col-md-2"><button type="button" class="btn btn-outline-danger btn-sm w-100 remove-comp-btn"><i class="bi bi-trash me-1"></i>삭제</button></div>
         </div>
       `;
       wrap.appendChild(row);
     }
 
-    function copyPrimaryPhoneToCompanions() {
-      const primaryPhone = document.getElementById('phone').value.trim();
-      if (!primaryPhone) {
-        showAlert('warning', '먼저 대표 신자 전화번호를 입력해 주세요.');
-        return;
+    document.getElementById('toggleFidBtn').addEventListener('click', async () => {
+      const panel = document.getElementById('fidSearchPanel');
+      const willOpen = panel.classList.contains('d-none');
+      panel.classList.toggle('d-none', !willOpen);
+      if (!willOpen) return;
+      const resultsEl = document.getElementById('fidSearchResults');
+      resultsEl.innerHTML = '<div class="list-group-item text-muted">교적 데이터를 불러오는 중...</div>';
+      try {
+        await ensureMembersLoaded();
+        renderFidSearchResults();
+      } catch (err) {
+        resultsEl.innerHTML = `<div class="list-group-item text-danger">${escapeHtml(err.message)}</div>`;
       }
-      document.querySelectorAll('#companionList .comp-phone').forEach((el) => {
-        if (!el.value.trim()) el.value = primaryPhone;
-      });
-    }
+    });
 
-    function collectCompanions() {
-      return Array.from(document.querySelectorAll('#companionList .companion-row'))
-        .map((el) => {
-          const phone = el.querySelector('.comp-phone').value.trim();
-          return {
-            '이름': el.querySelector('.comp-name').value.trim(),
-            '세례명': el.querySelector('.comp-baptism').value.trim(),
-            phone: phone,
-            '전화번호': phone,
-            '구역참가': el.querySelector('.comp-att').value.trim()
-          };
-        })
-        .filter((item) => item['이름'] !== '');
-    }
+    document.getElementById('fidSearchQuery').addEventListener('input', renderFidSearchResults);
+    document.getElementById('clearFidBtn').addEventListener('click', () => {
+      document.getElementById('fidInput').value = '';
+      document.getElementById('fidSearchPanel').classList.add('d-none');
+    });
 
-    function buildPrimaryPayload() {
+    document.getElementById('fidSearchResults').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-fid-idx]');
+      if (!btn) return;
+      const m = filteredFidCandidates[Number(btn.dataset.fidIdx)];
+      if (!m || !m.FID) return showAlert('warning', '선택한 신자에 FID가 없습니다.');
+      document.getElementById('fidInput').value = m.FID;
+      if (m['구역'] && !document.getElementById('district').value) populateDistrictDropdown(cachedMembers, m['구역']);
+      if (m['반'] && !document.getElementById('subdistrict').value) document.getElementById('subdistrict').value = m['반'];
+      if (m.address && !document.getElementById('address').value) document.getElementById('address').value = m.address;
+      if (m.city && !document.getElementById('city').value) document.getElementById('city').value = m.city;
+      if (m.zipcode && !document.getElementById('zipcode').value) document.getElementById('zipcode').value = m.zipcode;
+      document.getElementById('fidSearchPanel').classList.add('d-none');
+      showAlert('info', `기존 세대(${m.FID})에 합가하도록 설정되었습니다.`);
+    });
+
+    document.getElementById('addCompanionBtn').addEventListener('click', () => addCompanionRow());
+    document.getElementById('companionList').addEventListener('click', (e) => {
+      const btn = e.target.closest('.remove-comp-btn');
+      if (btn) btn.closest('.companion-row').remove();
+    });
+
+    document.getElementById('copyPhoneBtn').addEventListener('click', () => {
       const phone = document.getElementById('phone').value.trim();
-      return {
+      if (!phone) return showAlert('warning', '먼저 대표 신자 전화번호를 입력해 주세요.');
+      document.querySelectorAll('#companionList .comp-phone').forEach((el) => {
+        if (!el.value.trim()) el.value = phone;
+      });
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      document.getElementById('registerForm').reset();
+      document.getElementById('district').value = '';
+      document.getElementById('companionList').innerHTML = '';
+      document.getElementById('fidSearchPanel').classList.add('d-none');
+      hideAlert();
+    });
+
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAlert();
+
+      const phone = document.getElementById('phone').value.trim();
+      const primary = {
         FID: document.getElementById('fidInput').value.trim(),
         '이름': document.getElementById('name').value.trim(),
         '세례명': document.getElementById('baptismName').value.trim(),
-        phone: phone,
-        '전화번호': phone,
+        phone,
         email: document.getElementById('email').value.trim(),
         address: document.getElementById('address').value.trim(),
         city: document.getElementById('city').value.trim(),
@@ -413,46 +326,32 @@
         '구역참가': document.getElementById('attendance').value.trim(),
         '참고': document.getElementById('note').value.trim()
       };
-    }
 
-    function resetAllForm() {
-      document.getElementById('registerForm').reset();
-      document.getElementById('district').value = '';
-      document.getElementById('companionList').innerHTML = '';
-      document.getElementById('fidSearchPanel').classList.add('d-none');
-      cachedMembers = [];
-      filteredFidCandidates = [];
-      hideAlert();
-      ensureMembersLoaded().catch(() => {});
-    }
-
-    document.getElementById('registerForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      hideAlert();
-
-      const primary = buildPrimaryPayload();
       if (!primary['이름']) {
         showAlert('danger', '대표 신자 이름은 필수 입력 항목입니다.');
         document.getElementById('name').focus();
         return;
       }
 
-      const companions = collectCompanions();
+      const companions = Array.from(document.querySelectorAll('#companionList .companion-row'))
+        .map((el) => ({
+          '이름': el.querySelector('.comp-name').value.trim(),
+          '세례명': el.querySelector('.comp-baptism').value.trim(),
+          phone: el.querySelector('.comp-phone').value.trim(),
+          '구역참가': el.querySelector('.comp-att').value.trim()
+        }))
+        .filter((item) => item['이름'] !== '');
+
       const submitBtn = document.getElementById('submitBtn');
       submitBtn.disabled = true;
 
       try {
         const res = companions.length > 0
-          ? await window.ParishApi.addHouseholdMembers({ primary, companions })
-          : await window.ParishApi.addMember(primary);
-
-        if (!res || res.success === false) {
-          throw new Error((res && res.message) || '등록에 실패했습니다.');
-        }
-
+          ? await ParishApi.addHouseholdMembers({ primary, companions })
+          : await ParishApi.addMember(primary);
+        if (!res || res.success === false) throw new Error((res && res.message) || '등록에 실패했습니다.');
         showAlert('success', res.message || '신자 등록이 완료되었습니다.');
         cachedMembers = [];
-        filteredFidCandidates = [];
         document.getElementById('registerForm').reset();
         document.getElementById('district').value = '';
         document.getElementById('companionList').innerHTML = '';
@@ -465,7 +364,9 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
-      ensureMembersLoaded().catch(() => {});
+      ParishApi.onAuthChange((user) => {
+        if (user) ensureMembersLoaded().catch(() => {});
+      });
     });
   </script>
 </body>
