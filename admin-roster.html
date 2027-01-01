@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>본당 교적·선물 대시보드</title>
+  <title>본당 교적·선물 대시보드 (Firebase)</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
   <style>
@@ -22,14 +22,15 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>
         <h1 class="h4 fw-bold mb-1">교적·선물수령 대시보드</h1>
-        <p class="text-muted small mb-0">관리자 인증 세션: <strong id="adminSessionBadge">-</strong></p>
+        <p class="text-muted small mb-0">관리자 계정: <strong id="adminSessionBadge">확인 중...</strong></p>
       </div>
       <div class="d-flex flex-wrap gap-2">
         <a href="./index.html" class="btn btn-outline-secondary btn-sm">시작화면</a>
         <a href="./register.html" class="btn btn-outline-primary btn-sm">신규 등록</a>
         <a href="./admin.html" class="btn btn-outline-dark btn-sm">직분 포털</a>
-        <button type="button" class="btn btn-primary btn-sm" onclick="loadAllData(true)">동기화</button>
-        <button type="button" class="btn btn-outline-danger btn-sm" onclick="logoutAdmin()">로그아웃</button>
+        <button type="button" id="exportCsvBtn" class="btn btn-outline-success btn-sm">CSV 백업</button>
+        <button type="button" id="syncBtn" class="btn btn-primary btn-sm">동기화</button>
+        <button type="button" id="logoutBtn" class="btn btn-outline-danger btn-sm">로그아웃</button>
       </div>
     </div>
 
@@ -37,7 +38,7 @@
       <div class="row g-2 align-items-center">
         <div class="col-12 col-md-4">
           <label for="projectSelect" class="form-label small fw-semibold mb-1">선물/행사 프로젝트</label>
-          <select id="projectSelect" class="form-select form-select-sm" onchange="handleProjectChange()">
+          <select id="projectSelect" class="form-select form-select-sm">
             <option value="">불러오는 중...</option>
           </select>
         </div>
@@ -45,8 +46,8 @@
           <div class="small text-muted mt-md-4" id="projectMeta">프로젝트 정보를 불러오는 중입니다.</div>
         </div>
         <div class="col-12 col-md-4 text-md-end mt-md-4">
-          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="openProjectModal()">프로젝트 생성/수정</button>
-          <button type="button" class="btn btn-outline-primary btn-sm" onclick="initCurrentProjectMembers()">누락자 미수령 세팅</button>
+          <button type="button" id="openProjectModalBtn" class="btn btn-outline-secondary btn-sm">프로젝트 생성/수정</button>
+          <button type="button" id="initMembersBtn" class="btn btn-outline-primary btn-sm">누락자 미수령 세팅</button>
         </div>
       </div>
     </div>
@@ -78,16 +79,16 @@
     <div class="card p-3 mb-3">
       <div class="row g-2">
         <div class="col-12 col-md-4">
-          <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="이름·세례명·PID·FID·전화번호 검색 (하이픈 무관)" oninput="renderTable()" />
+          <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="이름·세례명·PID·FID·전화번호 검색 (하이픈 무관)" />
         </div>
         <div class="col-6 col-md-2">
-          <select id="districtFilter" class="form-select form-select-sm" onchange="renderTable()"><option value="">전체 구역</option></select>
+          <select id="districtFilter" class="form-select form-select-sm"><option value="">전체 구역</option></select>
         </div>
         <div class="col-6 col-md-2">
-          <select id="subdistrictFilter" class="form-select form-select-sm" onchange="renderTable()"><option value="">전체 반</option></select>
+          <select id="subdistrictFilter" class="form-select form-select-sm"><option value="">전체 반</option></select>
         </div>
         <div class="col-6 col-md-2">
-          <select id="giftFilter" class="form-select form-select-sm" onchange="renderTable()">
+          <select id="giftFilter" class="form-select form-select-sm">
             <option value="">전체 수령상태</option>
             <option value="완료">수령완료</option>
             <option value="가족완료">가족수령됨</option>
@@ -96,7 +97,7 @@
         </div>
         <div class="col-6 col-md-2">
           <div class="form-check pt-1">
-            <input class="form-check-input" type="checkbox" id="includeDeletedCheck" onchange="renderTable()" />
+            <input class="form-check-input" type="checkbox" id="includeDeletedCheck" />
             <label class="form-check-label small" for="includeDeletedCheck">말소/전출 포함</label>
           </div>
         </div>
@@ -164,7 +165,7 @@
             <div class="mb-2"><label class="form-label small">프로젝트명 *</label><input type="text" id="prjName" class="form-control form-control-sm" required /></div>
             <div class="mb-2">
               <label class="form-label small">지급 단위</label>
-              <select id="prjDistributionMode" class="form-select form-select-sm" onchange="syncProjectQtyByMode()">
+              <select id="prjDistributionMode" class="form-select form-select-sm">
                 <option value="household">가정당 1개 지급 (세대 내 1명 수령 시 나머지 잠금)</option>
                 <option value="individual">개인당 지급 (구성원별 개별 수령)</option>
               </select>
@@ -202,7 +203,7 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body small">
-          <p class="mb-2">실수로 입력된 신자 행을 Google 시트에서 <strong>완전히 삭제</strong>합니다.</p>
+          <p class="mb-2">Firestore에서 해당 신자 문서와 선물 기록을 <strong>완전히 삭제</strong>합니다.</p>
           <ul class="list-group mb-0">
             <li class="list-group-item d-flex justify-content-between"><span class="text-muted">PID</span><strong id="delPidText">-</strong></li>
             <li class="list-group-item d-flex justify-content-between"><span class="text-muted">이름 / 세례명</span><strong id="delNameText">-</strong></li>
@@ -220,8 +221,9 @@
   <div class="toast-stack" id="toastStack"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="./api.js"></script>
-  <script>
+  <script type="module">
+    import { ParishApi } from './api.js';
+
     let members = [];
     let projects = [];
     let logsByProject = {};
@@ -230,22 +232,26 @@
     let memberModalInstance = null;
     let projectModalInstance = null;
     let deleteModalInstance = null;
+    let authCheckedOnce = false;
 
-    function ensureAdminAuth() {
-      const raw = sessionStorage.getItem('parish_admin_auth');
-      if (!raw) return window.location.replace('./admin.html?next=admin-roster.html'), null;
-      try {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.user === 'admin' && parsed.password === 'hkmccsg') return parsed;
-      } catch (_) {}
-      sessionStorage.removeItem('parish_admin_auth');
-      window.location.replace('./admin.html?next=admin-roster.html');
-      return null;
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
-    function logoutAdmin() {
-      sessionStorage.removeItem('parish_admin_auth');
-      window.location.replace('./admin.html');
+    function normalizeDigits(str) { return String(str ?? '').replace(/\D/g, ''); }
+    function getHouseholdKey(member) { return String(member.FID || '').trim() || `__PID_${String(member.PID || '').trim()}`; }
+    function getCurrentProject() { return projects.find((p) => p.projectId === currentProjectId) || null; }
+
+    function getProjectMode(prj) {
+      if (!prj) return 'household';
+      if (prj.distributionMode === 'individual' || prj.distributionMode === 'household') return prj.distributionMode;
+      const perPerson = Number(prj.perPersonQty) || 0;
+      const perHousehold = Number(prj.perHouseholdQty) || 0;
+      return perPerson > 0 && perHousehold === 0 ? 'individual' : 'household';
     }
 
     function formatLocalDateTime() {
@@ -263,24 +269,6 @@
       setTimeout(() => el.remove(), 3600);
     }
 
-    function escapeHtml(str) {
-      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-
-    function normalizeDigits(str) { return String(str ?? '').replace(/\D/g, ''); }
-    function isDeleted(member) { return String(member['참고'] || '').includes('[말소/전출 처리]'); }
-    function getMemberPhone(member) { return String(member.phone || member['전화번호'] || member['연락처'] || '').trim(); }
-    function getHouseholdKey(member) { return String(member.FID || '').trim() || `__PID_${String(member.PID || '').trim()}`; }
-    function getCurrentProject() { return projects.find((p) => p.projectId === currentProjectId) || null; }
-
-    function getProjectMode(prj) {
-      if (!prj) return 'household';
-      if (prj.distributionMode === 'individual' || prj.distributionMode === 'household') return prj.distributionMode;
-      const perPerson = Number(prj.perPersonQty) || 0;
-      const perHousehold = Number(prj.perHouseholdQty) || 0;
-      return perPerson > 0 && perHousehold === 0 ? 'individual' : 'household';
-    }
-
     function buildHouseholdReceiverMap(memberList, logsMap) {
       const map = {};
       memberList.forEach((m) => {
@@ -292,28 +280,6 @@
         }
       });
       return map;
-    }
-
-    async function loadAllData(showMessage = false) {
-      const auth = ensureAdminAuth();
-      if (!auth) return;
-      document.getElementById('adminSessionBadge').textContent = `${auth.user} (인증됨)`;
-
-      try {
-        const [memberList, giftData] = await Promise.all([
-          window.ParishApi.getMembers(),
-          window.ParishApi.getGiftProjectData()
-        ]);
-        members = Array.isArray(memberList) ? memberList : [];
-        projects = Array.isArray(giftData && giftData.projects) ? giftData.projects : [];
-        logsByProject = (giftData && giftData.logsByProject) || {};
-        renderProjectSelect();
-        populateDistrictFilters();
-        renderTable();
-        if (showMessage) showToast('교적 및 선물 데이터를 동기화했습니다.', 'success');
-      } catch (err) {
-        showToast(err.message || '데이터 조회에 실패했습니다.', 'danger');
-      }
     }
 
     function renderProjectSelect() {
@@ -343,12 +309,6 @@
       meta.textContent = `ID: ${prj.projectId} · ${qtyText} · ${prj.description || '설명 없음'}`;
     }
 
-    function handleProjectChange() {
-      currentProjectId = document.getElementById('projectSelect').value;
-      updateProjectMeta();
-      renderTable();
-    }
-
     function populateDistrictFilters() {
       const distSel = document.getElementById('districtFilter');
       const subSel = document.getElementById('subdistrictFilter');
@@ -376,7 +336,7 @@
       const lockedByHousehold = buildHouseholdReceiverMap(members, logsMap);
 
       return members.filter((m) => {
-        const deleted = isDeleted(m);
+        const deleted = Boolean(m.isDeleted);
         if (!includeDeleted && deleted) return false;
         if (dist && String(m['구역'] || '').trim() !== dist) return false;
         if (sub && String(m['반'] || '').trim() !== sub) return false;
@@ -384,13 +344,13 @@
         const pid = String(m.PID || '').trim();
         const rec = logsMap[pid] || {};
         const locker = lockedByHousehold[getHouseholdKey(m)];
-        const isLockedBySibling = mode === 'household' && !rec.status && locker && locker.pid !== pid ? false : (mode === 'household' && rec.status !== '완료' && locker && locker.pid !== pid);
+        const isLockedBySibling = mode === 'household' && rec.status !== '완료' && locker && locker.pid !== pid;
         const status = rec.status === '완료' ? '완료' : (isLockedBySibling ? '가족완료' : '미수령');
 
         if (giftFilter && status !== giftFilter) return false;
         if (!q) return true;
 
-        const phone = getMemberPhone(m);
+        const phone = String(m.phone || '');
         return (
           pid.toLowerCase().includes(q) ||
           String(m.FID || '').toLowerCase().includes(q) ||
@@ -409,7 +369,7 @@
       const filtered = getFilteredMembers();
       const logsMap = logsByProject[currentProjectId] || {};
       const lockedByHousehold = buildHouseholdReceiverMap(members, logsMap);
-      const activeTotal = members.filter((m) => !isDeleted(m)).length;
+      const activeTotal = members.filter((m) => !m.isDeleted).length;
       const fids = new Set(filtered.map((m) => String(m.FID || '').trim()).filter(Boolean));
 
       let receivedCount = 0;
@@ -452,19 +412,19 @@
         const fid = String(m.FID || '').trim();
         const name = String(m['이름'] || '').trim();
         const baptism = String(m['세례명'] || '').trim();
-        const phone = getMemberPhone(m);
+        const phone = String(m.phone || '').trim();
         const rec = logsMap[pid] || {};
         const isDone = rec.status === '완료';
         const locker = lockedByHousehold[getHouseholdKey(m)];
         const isLockedBySibling = mode === 'household' && !isDone && locker && locker.pid !== pid;
         const qty = mode === 'household' ? (isDone ? 1 : 0) : (isDone ? Math.max(1, Number(rec.quantity) || Number(prj && prj.perPersonQty) || 1) : 0);
-        const deleted = isDeleted(m);
+        const deleted = Boolean(m.isDeleted);
 
         const giftBtnHtml = isDone
-          ? `<button type="button" class="btn btn-sm btn-success" onclick="toggleGift('${escapeHtml(pid)}')">수령완료 (${qty})</button>`
+          ? `<button type="button" class="btn btn-sm btn-success toggle-gift-btn" data-pid="${escapeHtml(pid)}">수령완료 (${qty})</button>`
           : (isLockedBySibling
             ? `<button type="button" class="btn btn-sm btn-outline-secondary" disabled title="같은 가정(${escapeHtml(locker.name)})이 이미 수령했습니다.">가족 수령됨</button>`
-            : `<button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleGift('${escapeHtml(pid)}')">미수령</button>`);
+            : `<button type="button" class="btn btn-sm btn-outline-secondary toggle-gift-btn" data-pid="${escapeHtml(pid)}">미수령</button>`);
 
         return `
           <tr class="${deleted ? 'deleted-row' : ''}">
@@ -481,9 +441,9 @@
             <td class="text-truncate" style="max-width: 180px;" title="${escapeHtml(m['참고'] || '')}">${escapeHtml(m['참고'] || '-')}</td>
             <td class="text-end text-nowrap">
               <div class="btn-group btn-group-sm">
-                <button type="button" class="btn btn-outline-primary" onclick="openEditModal('${escapeHtml(pid)}')">수정</button>
-                ${!deleted ? `<button type="button" class="btn btn-outline-warning" onclick="softDeleteMember('${escapeHtml(pid)}', '${escapeHtml(name)}')">말소</button>` : ''}
-                <button type="button" class="btn btn-outline-danger" onclick="openDeleteConfirm('${escapeHtml(pid)}', '${escapeHtml(name)}', '${escapeHtml(baptism)}', '${escapeHtml(fid)}')">삭제</button>
+                <button type="button" class="btn btn-outline-primary edit-btn" data-pid="${escapeHtml(pid)}">수정</button>
+                ${!deleted ? `<button type="button" class="btn btn-outline-warning soft-del-btn" data-pid="${escapeHtml(pid)}" data-name="${escapeHtml(name)}">말소</button>` : ''}
+                <button type="button" class="btn btn-outline-danger hard-del-btn" data-pid="${escapeHtml(pid)}" data-name="${escapeHtml(name)}" data-baptism="${escapeHtml(baptism)}" data-fid="${escapeHtml(fid)}">삭제</button>
               </div>
             </td>
           </tr>
@@ -491,120 +451,40 @@
       }).join('');
     }
 
-    async function toggleGift(pid) {
-      if (!currentProjectId) return showToast('먼저 선물 프로젝트를 선택해 주세요.', 'warning');
-      const prj = getCurrentProject();
-      const mode = getProjectMode(prj);
-      const current = (logsByProject[currentProjectId] && logsByProject[currentProjectId][pid]) || {};
-      const nextStatus = current.status === '완료' ? '미수령' : '완료';
-      const nextQty = nextStatus === '완료' ? (mode === 'household' ? 1 : Math.max(1, Number(prj && prj.perPersonQty) || 1)) : 0;
-
+    async function loadAllData(showMessage = false) {
       try {
-        const res = await window.ParishApi.saveGiftRecord({
-          projectId: currentProjectId,
-          PID: pid,
-          status: nextStatus,
-          quantity: nextQty,
-          receivedAt: nextStatus === '완료' ? formatLocalDateTime() : '',
-          note: mode === 'household' ? '대시보드 토글 (가정당 1개)' : '대시보드 토글 (개인당)'
-        });
-        if (!res || res.success === false) throw new Error(res && res.message);
-        if (!logsByProject[currentProjectId]) logsByProject[currentProjectId] = {};
-        logsByProject[currentProjectId][pid] = res.record;
+        const [memberList, giftData] = await Promise.all([
+          ParishApi.getMembers(),
+          ParishApi.getGiftProjectData()
+        ]);
+        members = Array.isArray(memberList) ? memberList : [];
+        projects = Array.isArray(giftData && giftData.projects) ? giftData.projects : [];
+        logsByProject = (giftData && giftData.logsByProject) || {};
+        renderProjectSelect();
+        populateDistrictFilters();
         renderTable();
-        showToast(`${pid} 수령상태가 '${nextStatus === '완료' ? '수령완료' : '미수령'}'로 변경되었습니다.`, 'success');
+        if (showMessage) showToast('교적 및 선물 데이터를 동기화했습니다.', 'success');
       } catch (err) {
-        showToast(err.message || '수령상태 저장에 실패했습니다.', 'danger');
+        showToast(err.message || '데이터 조회에 실패했습니다.', 'danger');
       }
     }
 
-    function openEditModal(pid) {
-      const m = members.find((item) => String(item.PID || '').trim() === pid);
-      if (!m) return;
-      document.getElementById('editPid').value = m.PID || '';
-      document.getElementById('editFid').value = m.FID || '';
-      document.getElementById('editName').value = m['이름'] || '';
-      document.getElementById('editBaptism').value = m['세례명'] || '';
-      document.getElementById('editPhone').value = getMemberPhone(m);
-      document.getElementById('editDistrict').value = m['구역'] || '';
-      document.getElementById('editSubdistrict').value = m['반'] || '';
-      document.getElementById('editRole').value = m['직책'] || '';
-      document.getElementById('editEmail').value = m.email || '';
-      document.getElementById('editAddress').value = m.address || '';
-      document.getElementById('editNote').value = m['참고'] || '';
-      memberModalInstance.show();
+    function exportCsvBackup() {
+      const headers = ['PID', 'FID', '이름', '세례명', '전화번호', '구역', '반', '직책', '이메일', '주소', '참고'];
+      const rows = members.map((m) => [
+        m.PID, m.FID, m['이름'], m['세례명'], m.phone, m['구역'], m['반'], m['직책'], m.email, m.address, m['참고']
+      ]);
+      const csv = '\uFEFF' + [headers, ...rows]
+        .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `parish-members-${formatLocalDateTime().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
-
-    document.getElementById('memberEditForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const phone = document.getElementById('editPhone').value.trim();
-      const payload = {
-        PID: document.getElementById('editPid').value.trim(),
-        FID: document.getElementById('editFid').value.trim(),
-        '이름': document.getElementById('editName').value.trim(),
-        '세례명': document.getElementById('editBaptism').value.trim(),
-        phone: phone,
-        '전화번호': phone,
-        '구역': document.getElementById('editDistrict').value.trim(),
-        '반': document.getElementById('editSubdistrict').value.trim(),
-        '직책': document.getElementById('editRole').value.trim(),
-        email: document.getElementById('editEmail').value.trim(),
-        address: document.getElementById('editAddress').value.trim(),
-        '참고': document.getElementById('editNote').value.trim()
-      };
-      try {
-        const res = await window.ParishApi.updateMember(payload);
-        if (!res || res.success === false) throw new Error(res && res.message);
-        memberModalInstance.hide();
-        showToast('신자 정보가 수정되었습니다.', 'success');
-        await loadAllData(false);
-      } catch (err) {
-        showToast(err.message || '수정에 실패했습니다.', 'danger');
-      }
-    });
-
-    async function softDeleteMember(pid, name) {
-      if (!window.confirm(`${name} (${pid}) 신자를 [말소/전출 처리] 하시겠습니까?`)) return;
-      try {
-        const res = await window.ParishApi.deleteMember({ PID: pid });
-        if (!res || res.success === false) throw new Error(res && res.message);
-        showToast(res.message || '말소/전출 처리되었습니다.', 'success');
-        await loadAllData(false);
-      } catch (err) {
-        showToast(err.message || '처리에 실패했습니다.', 'danger');
-      }
-    }
-
-    function openDeleteConfirm(pid, name, baptism, fid) {
-      pendingDeleteMember = { pid, name, fid };
-      document.getElementById('delPidText').textContent = pid || '-';
-      document.getElementById('delNameText').textContent = `${name || '-'}${baptism ? ` (${baptism})` : ''}`;
-      document.getElementById('delFidText').textContent = fid || '-';
-      deleteModalInstance.show();
-    }
-
-    document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
-      const auth = ensureAdminAuth();
-      if (!auth || !pendingDeleteMember) return;
-      const btn = document.getElementById('confirmDeleteBtn');
-      btn.disabled = true;
-      try {
-        const res = await window.ParishApi.hardDeleteMember({
-          PID: pendingDeleteMember.pid,
-          adminUser: auth.user,
-          adminPassword: auth.password
-        });
-        if (!res || res.success === false) throw new Error(res && res.message);
-        deleteModalInstance.hide();
-        showToast(res.message || '신자 행이 완전히 삭제되었습니다.', 'success');
-        pendingDeleteMember = null;
-        await loadAllData(false);
-      } catch (err) {
-        showToast(err.message || '삭제에 실패했습니다.', 'danger');
-      } finally {
-        btn.disabled = false;
-      }
-    });
 
     function syncProjectQtyByMode() {
       const mode = document.getElementById('prjDistributionMode').value;
@@ -621,7 +501,27 @@
       }
     }
 
-    function openProjectModal() {
+    document.getElementById('projectSelect').addEventListener('change', (e) => {
+      currentProjectId = e.target.value;
+      updateProjectMeta();
+      renderTable();
+    });
+
+    ['searchInput', 'districtFilter', 'subdistrictFilter', 'giftFilter', 'includeDeletedCheck'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', renderTable);
+      document.getElementById(id).addEventListener('change', renderTable);
+    });
+
+    document.getElementById('syncBtn').addEventListener('click', () => loadAllData(true));
+    document.getElementById('exportCsvBtn').addEventListener('click', exportCsvBackup);
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await ParishApi.signOut();
+      window.location.replace('./admin.html');
+    });
+
+    document.getElementById('prjDistributionMode').addEventListener('change', syncProjectQtyByMode);
+
+    document.getElementById('openProjectModalBtn').addEventListener('click', () => {
       const prj = getCurrentProject();
       const mode = getProjectMode(prj);
       document.getElementById('prjId').value = prj ? prj.projectId : '';
@@ -633,24 +533,135 @@
       document.getElementById('prjInitAll').checked = !prj;
       syncProjectQtyByMode();
       projectModalInstance.show();
-    }
+    });
+
+    document.getElementById('initMembersBtn').addEventListener('click', async () => {
+      if (!currentProjectId) return;
+      try {
+        const res = await ParishApi.initProjectMembers(currentProjectId);
+        if (!res || res.success === false) throw new Error(res && res.message);
+        showToast(res.message || '초기 세팅이 완료되었습니다.', 'success');
+        await loadAllData(false);
+      } catch (err) {
+        showToast(err.message || '초기 세팅에 실패했습니다.', 'danger');
+      }
+    });
+
+    document.getElementById('rosterTbody').addEventListener('click', async (e) => {
+      const giftBtn = e.target.closest('.toggle-gift-btn');
+      if (giftBtn) {
+        const pid = giftBtn.dataset.pid;
+        const prj = getCurrentProject();
+        const mode = getProjectMode(prj);
+        const current = (logsByProject[currentProjectId] && logsByProject[currentProjectId][pid]) || {};
+        const nextStatus = current.status === '완료' ? '미수령' : '완료';
+        const nextQty = nextStatus === '완료' ? (mode === 'household' ? 1 : Math.max(1, Number(prj && prj.perPersonQty) || 1)) : 0;
+
+        try {
+          const res = await ParishApi.saveGiftRecord({
+            projectId: currentProjectId,
+            PID: pid,
+            status: nextStatus,
+            quantity: nextQty,
+            receivedAt: nextStatus === '완료' ? formatLocalDateTime() : '',
+            note: mode === 'household' ? '대시보드 토글 (가정당 1개)' : '대시보드 토글 (개인당)'
+          });
+          if (!res || res.success === false) throw new Error(res && res.message);
+          if (!logsByProject[currentProjectId]) logsByProject[currentProjectId] = {};
+          logsByProject[currentProjectId][pid] = res.record;
+          renderTable();
+          showToast(`${pid} 수령상태가 '${nextStatus === '완료' ? '수령완료' : '미수령'}'로 변경되었습니다.`, 'success');
+        } catch (err) {
+          showToast(err.message || '수령상태 저장에 실패했습니다.', 'danger');
+        }
+        return;
+      }
+
+      const editBtn = e.target.closest('.edit-btn');
+      if (editBtn) {
+        const m = members.find((item) => String(item.PID || '').trim() === editBtn.dataset.pid);
+        if (!m) return;
+        document.getElementById('editPid').value = m.PID || '';
+        document.getElementById('editFid').value = m.FID || '';
+        document.getElementById('editName').value = m['이름'] || '';
+        document.getElementById('editBaptism').value = m['세례명'] || '';
+        document.getElementById('editPhone').value = m.phone || '';
+        document.getElementById('editDistrict').value = m['구역'] || '';
+        document.getElementById('editSubdistrict').value = m['반'] || '';
+        document.getElementById('editRole').value = m['직책'] || '';
+        document.getElementById('editEmail').value = m.email || '';
+        document.getElementById('editAddress').value = m.address || '';
+        document.getElementById('editNote').value = m['참고'] || '';
+        memberModalInstance.show();
+        return;
+      }
+
+      const softBtn = e.target.closest('.soft-del-btn');
+      if (softBtn) {
+        const { pid, name } = softBtn.dataset;
+        if (!window.confirm(`${name} (${pid}) 신자를 [말소/전출 처리] 하시겠습니까?`)) return;
+        try {
+          const res = await ParishApi.deleteMember({ PID: pid });
+          if (!res || res.success === false) throw new Error(res && res.message);
+          showToast(res.message || '말소/전출 처리되었습니다.', 'success');
+          await loadAllData(false);
+        } catch (err) {
+          showToast(err.message || '처리에 실패했습니다.', 'danger');
+        }
+        return;
+      }
+
+      const hardBtn = e.target.closest('.hard-del-btn');
+      if (hardBtn) {
+        const { pid, name, baptism, fid } = hardBtn.dataset;
+        pendingDeleteMember = { pid, name, fid };
+        document.getElementById('delPidText').textContent = pid || '-';
+        document.getElementById('delNameText').textContent = `${name || '-'}${baptism ? ` (${baptism})` : ''}`;
+        document.getElementById('delFidText').textContent = fid || '-';
+        deleteModalInstance.show();
+      }
+    });
+
+    document.getElementById('memberEditForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await ParishApi.updateMember({
+          PID: document.getElementById('editPid').value.trim(),
+          FID: document.getElementById('editFid').value.trim(),
+          '이름': document.getElementById('editName').value.trim(),
+          '세례명': document.getElementById('editBaptism').value.trim(),
+          phone: document.getElementById('editPhone').value.trim(),
+          '구역': document.getElementById('editDistrict').value.trim(),
+          '반': document.getElementById('editSubdistrict').value.trim(),
+          '직책': document.getElementById('editRole').value.trim(),
+          email: document.getElementById('editEmail').value.trim(),
+          address: document.getElementById('editAddress').value.trim(),
+          '참고': document.getElementById('editNote').value.trim()
+        });
+        if (!res || res.success === false) throw new Error(res && res.message);
+        memberModalInstance.hide();
+        showToast('신자 정보가 수정되었습니다.', 'success');
+        await loadAllData(false);
+      } catch (err) {
+        showToast(err.message || '수정에 실패했습니다.', 'danger');
+      }
+    });
 
     document.getElementById('projectForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const mode = document.getElementById('prjDistributionMode').value;
       const qty = Math.max(1, Number(document.getElementById('prjQty').value) || 1);
-      const payload = {
-        projectId: document.getElementById('prjId').value.trim(),
-        projectName: document.getElementById('prjName').value.trim(),
-        distributionMode: mode,
-        status: document.getElementById('prjStatus').value,
-        perPersonQty: mode === 'individual' ? qty : 0,
-        perHouseholdQty: mode === 'household' ? 1 : 0,
-        description: document.getElementById('prjDesc').value.trim(),
-        initAllMembers: document.getElementById('prjInitAll').checked
-      };
       try {
-        const res = await window.ParishApi.saveGiftProject(payload);
+        const res = await ParishApi.saveGiftProject({
+          projectId: document.getElementById('prjId').value.trim(),
+          projectName: document.getElementById('prjName').value.trim(),
+          distributionMode: mode,
+          status: document.getElementById('prjStatus').value,
+          perPersonQty: mode === 'individual' ? qty : 0,
+          perHouseholdQty: mode === 'household' ? 1 : 0,
+          description: document.getElementById('prjDesc').value.trim(),
+          initAllMembers: document.getElementById('prjInitAll').checked
+        });
         if (!res || res.success === false) throw new Error(res && res.message);
         if (res.project && res.project.projectId) currentProjectId = res.project.projectId;
         projectModalInstance.hide();
@@ -661,24 +672,45 @@
       }
     });
 
-    async function initCurrentProjectMembers() {
-      if (!currentProjectId) return;
+    document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+      if (!pendingDeleteMember) return;
+      const btn = document.getElementById('confirmDeleteBtn');
+      btn.disabled = true;
       try {
-        const res = await window.ParishApi.initProjectMembers(currentProjectId);
+        const res = await ParishApi.hardDeleteMember({ PID: pendingDeleteMember.pid });
         if (!res || res.success === false) throw new Error(res && res.message);
-        showToast(res.message || '초기 세팅이 완료되었습니다.', 'success');
+        deleteModalInstance.hide();
+        showToast(res.message || '신자 문서가 완전히 삭제되었습니다.', 'success');
+        pendingDeleteMember = null;
         await loadAllData(false);
       } catch (err) {
-        showToast(err.message || '초기 세팅에 실패했습니다.', 'danger');
+        showToast(err.message || '삭제에 실패했습니다.', 'danger');
+      } finally {
+        btn.disabled = false;
       }
-    }
+    });
 
     document.addEventListener('DOMContentLoaded', () => {
-      if (!ensureAdminAuth()) return;
       memberModalInstance = new bootstrap.Modal(document.getElementById('memberModal'));
       projectModalInstance = new bootstrap.Modal(document.getElementById('projectModal'));
       deleteModalInstance = new bootstrap.Modal(document.getElementById('deleteConfirmModal'));
-      loadAllData(false);
+
+      ParishApi.onAuthChange(async (user) => {
+        if (!user) {
+          window.location.replace('./admin.html?next=admin-roster.html');
+          return;
+        }
+        const profile = await ParishApi.getCurrentProfile();
+        if (!profile || profile.role !== 'admin') {
+          window.location.replace('./admin.html?next=admin-roster.html');
+          return;
+        }
+        document.getElementById('adminSessionBadge').textContent = `${profile.email} (인증됨)`;
+        if (!authCheckedOnce) {
+          authCheckedOnce = true;
+          loadAllData(false);
+        }
+      });
     });
   </script>
 </body>
